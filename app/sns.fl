@@ -1,0 +1,184 @@
+;; ── SNS 피드 목록 ─────────────────────────────────────────────
+(server-get "/api/:slug/feed"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$rows (db-query DB
+                "SELECT f.*, m.name as member_name FROM feed_posts f
+                 LEFT JOIN members m ON m.id=f.member_id
+                 WHERE f.club_id=? AND f.deleted_at IS NULL
+                 ORDER BY f.created_at DESC LIMIT 50"
+                [(get $club "id")])]
+          (res-ok $rows))))))
+
+;; ── SNS 피드 등록 ─────────────────────────────────────────────
+(server-post "/api/:slug/feed"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $body    (json-parse (server-req-body $req))
+                $content (get $body "content")
+                $photo   (get $body "photo_url")]
+            (if (and (nil-or-empty? $content) (nil-or-empty? $photo))
+              (res-err "content 또는 photo_url 필수")
+              (let [$m-rows (db-query DB "SELECT name FROM members WHERE id=?" [$uid])
+                    $mname  (if (empty? $m-rows) "" (get (first $m-rows) "name"))
+                    $new {"id"          (str "fp-" (now-ms))
+                          "club_id"     $club-id
+                          "member_id"   $uid
+                          "member_name" $mname
+                          "content"     $content
+                          "photo_url"   $photo
+                          "likes_count" 0
+                          "created_at"  (now-iso)}]
+                (db-exec DB "INSERT INTO feed_posts (id,club_id,member_id,member_name,content,photo_url,likes_count,created_at) VALUES (?,?,?,?,?,?,?,?)"
+                         [(get $new "id") (get $new "club_id") (get $new "member_id")
+                          (get $new "member_name") (get $new "content") (get $new "photo_url")
+                          0 (get $new "created_at")])
+                (res-ok $new)))))))))
+
+;; ── 좋아요 토글 ───────────────────────────────────────────────
+(server-post "/api/:slug/feed/:id/like"
+  (fn [$req]
+    (let [$slug    (get (get $req "params") "slug")
+          $post-id (get (get $req "params") "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$existing (db-query DB "SELECT id FROM feed_likes WHERE post_id=? AND member_id=?" [$post-id $uid])]
+            (if (not (empty? $existing))
+              (do
+                (db-exec DB "DELETE FROM feed_likes WHERE post_id=? AND member_id=?" [$post-id $uid])
+                (db-exec DB "UPDATE feed_posts SET likes_count=MAX(0,likes_count-1) WHERE id=?" [$post-id])
+                (res-ok {"liked" false}))
+              (do
+                (db-exec DB "INSERT INTO feed_likes (id,post_id,member_id,created_at) VALUES (?,?,?,?)"
+                         [(str "fl-" (now-ms)) $post-id $uid (now-iso)])
+                (db-exec DB "UPDATE feed_posts SET likes_count=likes_count+1 WHERE id=?" [$post-id])
+                (res-ok {"liked" true})))))))))
+
+;; ── 피드 삭제 ─────────────────────────────────────────────────
+(server-delete "/api/:slug/feed/:id"
+  (fn [$req]
+    (let [$slug    (get (get $req "params") "slug")
+          $post-id (get (get $req "params") "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM feed_posts WHERE id=? AND club_id=? AND deleted_at IS NULL"
+                                [$post-id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (let [$post (first $rows)]
+                (if (and (not (admin? $uid)) (not (= $uid (get $post "member_id")))) (res-403)
+                  (do
+                    (db-exec DB "UPDATE feed_posts SET deleted_at=? WHERE id=?" [(now-iso) $post-id])
+                    (res-ok {"deleted" true})))))))))))
+
+;; ── 대회 목록 ─────────────────────────────────────────────────
+(server-get "/api/:slug/contests"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$rows (db-query DB "SELECT * FROM contests WHERE club_id=? AND deleted_at IS NULL ORDER BY start_date DESC"
+                              [(get $club "id")])]
+          (res-ok $rows))))))
+
+;; ── 대회 상세 + 카테고리 + 순위 ──────────────────────────────
+(server-get "/api/:slug/contests/:id"
+  (fn [$req]
+    (let [$slug       (get (get $req "params") "slug")
+          $contest-id (get (get $req "params") "id")
+          $club       (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$rows (db-query DB "SELECT * FROM contests WHERE id=? AND club_id=? AND deleted_at IS NULL"
+                              [$contest-id (get $club "id")])]
+          (if (empty? $rows) (res-404)
+            (let [$contest    (first $rows)
+                  $categories (db-query DB "SELECT * FROM contest_categories WHERE contest_id=?" [$contest-id])
+                  $rankings   (map
+                                (fn [$cat]
+                                  (let [$cat-id   (get $cat "id")
+                                        $records  (db-query DB
+                                                    "SELECT member_id, member_name, value, note, recorded_at
+                                                     FROM contest_records WHERE contest_id=? AND category_id=?
+                                                     ORDER BY value ASC LIMIT 10"
+                                                    [$contest-id $cat-id])]
+                                    {"category" $cat "records" $records}))
+                                $categories)]
+              (res-ok (assoc (assoc $contest "categories" $categories) "rankings" $rankings)))))))))
+
+;; ── 대회 생성 (admin) ─────────────────────────────────────────
+(server-post "/api/:slug/contests"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (or (nil-or-empty? $uid) (not (admin? $uid))) (res-403)
+          (let [$club-id    (get $club "id")
+                $body       (json-parse (server-req-body $req))
+                $title      (get $body "title")
+                $categories (get $body "categories")]
+            (if (nil-or-empty? $title)
+              (res-err "title 필수")
+              (let [$new {"id"          (str "ct-" (now-ms))
+                          "club_id"     $club-id
+                          "title"       $title
+                          "description" (get $body "description")
+                          "start_date"  (get $body "start_date")
+                          "end_date"    (get $body "end_date")
+                          "status"      "open"
+                          "created_by"  $uid
+                          "created_at"  (now-iso)}]
+                (db-exec DB "INSERT INTO contests (id,club_id,title,description,start_date,end_date,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)"
+                         [(get $new "id") (get $new "club_id") (get $new "title") (get $new "description")
+                          (get $new "start_date") (get $new "end_date") (get $new "status")
+                          (get $new "created_by") (get $new "created_at")])
+                (when (not (nil? $categories))
+                  (map (fn [$cat]
+                         (let [$cat-id (str "cc-" (now-ms) "-" (uuid))]
+                           (db-exec DB "INSERT INTO contest_categories (id,contest_id,name,unit,prize) VALUES (?,?,?,?,?)"
+                                    [$cat-id (get $new "id") (get $cat "name") (get $cat "unit") (get $cat "prize")])))
+                       $categories))
+                (res-ok $new)))))))))
+
+;; ── 기록 등록 (admin or 본인) ─────────────────────────────────
+(server-post "/api/:slug/contests/:id/records"
+  (fn [$req]
+    (let [$slug       (get (get $req "params") "slug")
+          $contest-id (get (get $req "params") "id")
+          $uid        (get-uid $req)
+          $club       (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $body    (json-parse (server-req-body $req))
+                $cat-id  (get $body "category_id")
+                $value   (get $body "value")
+                $target  (or (get $body "member_id") $uid)]
+            (if (or (nil-or-empty? $cat-id) (nil? $value))
+              (res-err "category_id, value 필수")
+              (let [$m-rows (db-query DB "SELECT name FROM members WHERE id=?" [$target])
+                    $mname  (if (empty? $m-rows) "" (get (first $m-rows) "name"))
+                    $new    {"id"          (str "cr-" (now-ms))
+                             "contest_id"  $contest-id
+                             "category_id" $cat-id
+                             "club_id"     $club-id
+                             "member_id"   $target
+                             "member_name" $mname
+                             "value"       $value
+                             "note"        (get $body "note")
+                             "recorded_at" (now-iso)}]
+                (db-exec DB "INSERT INTO contest_records (id,contest_id,category_id,club_id,member_id,member_name,value,note,recorded_at) VALUES (?,?,?,?,?,?,?,?,?)"
+                         [(get $new "id") (get $new "contest_id") (get $new "category_id")
+                          (get $new "club_id") (get $new "member_id") (get $new "member_name")
+                          (get $new "value") (get $new "note") (get $new "recorded_at")])
+                (res-ok $new)))))))))

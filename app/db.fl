@@ -191,12 +191,69 @@
     deleted_at  TEXT
   )" [])
 
+  ;; ── SNS 피드 ──────────────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS feed_posts (
+    id          TEXT PRIMARY KEY,
+    club_id     TEXT NOT NULL,
+    member_id   TEXT NOT NULL,
+    member_name TEXT,
+    content     TEXT,
+    photo_url   TEXT,
+    likes_count INTEGER DEFAULT 0,
+    created_at  TEXT NOT NULL,
+    deleted_at  TEXT
+  )" [])
+
+  (db-exec DB "CREATE TABLE IF NOT EXISTS feed_likes (
+    id        TEXT PRIMARY KEY,
+    post_id   TEXT NOT NULL,
+    member_id TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )" [])
+
+  ;; ── 대회 ──────────────────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS contests (
+    id          TEXT PRIMARY KEY,
+    club_id     TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    description TEXT,
+    start_date  TEXT,
+    end_date    TEXT,
+    status      TEXT DEFAULT 'open',
+    created_by  TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    deleted_at  TEXT
+  )" [])
+
+  (db-exec DB "CREATE TABLE IF NOT EXISTS contest_categories (
+    id          TEXT PRIMARY KEY,
+    contest_id  TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    unit        TEXT,
+    prize       TEXT
+  )" [])
+
+  (db-exec DB "CREATE TABLE IF NOT EXISTS contest_records (
+    id          TEXT PRIMARY KEY,
+    contest_id  TEXT NOT NULL,
+    category_id TEXT NOT NULL,
+    club_id     TEXT NOT NULL,
+    member_id   TEXT NOT NULL,
+    member_name TEXT,
+    value       REAL NOT NULL,
+    note        TEXT,
+    recorded_at TEXT NOT NULL
+  )" [])
+
   ;; ── 인덱스 (100개 동호회 쿼리 성능) ──────────────────────────
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_members_club ON members(club_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_rides_club ON rides(club_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_dues_club_month ON dues_payments(club_id, year_month)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_attend_ride ON attendance_checks(ride_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_posts_club ON posts(club_id)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_feed_club ON feed_posts(club_id)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_feed_likes ON feed_likes(post_id)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_contest_club ON contests(club_id)" []) (catch $e nil))
 
   ;; ── 기본 슈퍼어드민 시드 ─────────────────────────────────────
   (let [$existing (db-query DB "SELECT id FROM superadmins LIMIT 1" [])]

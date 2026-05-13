@@ -112,6 +112,20 @@
         (let [$rows (db-query DB "SELECT * FROM members WHERE id=?" [$uid])]
           (if (empty? $rows) (res-404) (res-ok (first $rows))))))))
 
+;; ── dclub-chat 호환 userinfo 엔드포인트 ──────────────────────────
+(server-get "/api/auth/userinfo"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$rows (db-query DB "SELECT id, name, club_id, role FROM members WHERE id=? AND status='active' AND deleted_at IS NULL" [$uid])]
+          (if (empty? $rows) (res-401)
+            (let [$m (first $rows)]
+              (server-json {"sub"                (get $m "id")
+                            "preferred_username" (get $m "id")
+                            "name"               (get $m "name")
+                            "club_id"            (get $m "club_id")
+                            "role"               (get $m "role")}))))))))
+
 ;; ── 헬스체크 ─────────────────────────────────────────────────────
 (server-get "/api/health"
   (fn [$req]
