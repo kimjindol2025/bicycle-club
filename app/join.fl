@@ -1,0 +1,115 @@
+;; ── 가입 신청 (비인증 — 누구나) ──────────────────────────────
+(server-post "/api/:slug/join-request"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$body  (json-parse (server-req-body $req))
+              $name  (get $body "name")]
+          (if (nil-or-empty? $name)
+            (res-err "name 필수")
+            (let [$club-id (get $club "id")
+                  ;; 이미 활성 회원인지 확인
+                  $exist-member (db-query DB
+                    "SELECT id FROM members WHERE club_id=? AND name=? AND status='active' AND deleted_at IS NULL"
+                    [$club-id $name])]
+              (if (not (empty? $exist-member))
+                (res-err "이미 가입된 회원입니다")
+                ;; 대기중 신청 중복 확인
+                (let [$exist-req (db-query DB
+                        "SELECT id FROM join_requests WHERE club_id=? AND name=? AND status='pending'"
+                        [$club-id $name])]
+                  (if (not (empty? $exist-req))
+                    (res-err "이미 승인 대기 중인 신청이 있습니다")
+                    (let [$new {"id"         (str "jr-" (now-ms))
+                                "club_id"    $club-id
+                                "name"       $name
+                                "phone"      (get $body "phone")
+                                "email"      (get $body "email")
+                                "blood_type" (get $body "blood_type")
+                                "bike_model" (get $body "bike_model")
+                                "message"    (get $body "message")
+                                "status"     "pending"
+                                "created_at" (now-iso)}]
+                      (db-exec DB "INSERT INTO join_requests (id,club_id,name,phone,email,blood_type,bike_model,message,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+                               [(get $new "id") (get $new "club_id") (get $new "name")
+                                (get $new "phone") (get $new "email") (get $new "blood_type")
+                                (get $new "bike_model") (get $new "message") "pending" (get $new "created_at")])
+                      (res-ok {"message" "가입 신청이 접수됐습니다. 회장 승인 후 로그인 가능합니다."
+                               "id" (get $new "id")}))))))))))))
+
+;; ── 신청 목록 조회 (admin only) ───────────────────────────────
+(server-get "/api/:slug/join-requests"
+  (fn [$req]
+    (let [$slug   (get (get $req "params") "slug")
+          $uid    (get-uid $req)
+          $is-super (superadmin? $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (and (not $is-super) (or (nil-or-empty? $uid) (not (admin? $uid)))) (res-403)
+          (let [$status (or (get (get $req "query") "status") "pending")
+                $rows   (db-query DB
+                          "SELECT * FROM join_requests WHERE club_id=? AND status=? ORDER BY created_at DESC"
+                          [(get $club "id") $status])]
+            (res-ok $rows)))))))
+
+;; ── 승인 ─────────────────────────────────────────────────────
+(server-put "/api/:slug/join-requests/:id/approve"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $id   (get (get $req "params") "id")
+          $uid  (get-uid $req)
+          $is-super (superadmin? $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (and (not $is-super) (or (nil-or-empty? $uid) (not (admin? $uid)))) (res-403)
+          (let [$rows (db-query DB "SELECT * FROM join_requests WHERE id=? AND club_id=? AND status='pending'"
+                                [$id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (let [$jr      (first $rows)
+                    $club-id (get $club "id")
+                    $m-id    (str "m-" (now-ms))
+                    $token   (gen-token)]
+                ;; 회원 생성
+                (db-exec DB "INSERT INTO members (id,club_id,name,phone,email,blood_type,bike_model,role,zen_points,level,total_distance_km,ride_count,join_date,status,token,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                         [$m-id $club-id (get $jr "name") (get $jr "phone") (get $jr "email")
+                          (get $jr "blood_type") (get $jr "bike_model")
+                          "member" 0 "ZEN-1" 0 0 (now-iso) "active" $token (now-iso)])
+                ;; 신청 상태 업데이트
+                (db-exec DB "UPDATE join_requests SET status='approved', reviewed_by=?, reviewed_at=? WHERE id=?"
+                         [(or $uid "superadmin") (now-iso) $id])
+                (res-ok {"approved" true "member_id" $m-id "token" $token
+                         "message" (str (get $jr "name") "님 가입 승인 완료")})))))))))
+
+;; ── 거절 ─────────────────────────────────────────────────────
+(server-put "/api/:slug/join-requests/:id/reject"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $id   (get (get $req "params") "id")
+          $uid  (get-uid $req)
+          $is-super (superadmin? $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (and (not $is-super) (or (nil-or-empty? $uid) (not (admin? $uid)))) (res-403)
+          (let [$rows (db-query DB "SELECT id,name FROM join_requests WHERE id=? AND club_id=? AND status='pending'"
+                                [$id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (do
+                (db-exec DB "UPDATE join_requests SET status='rejected', reviewed_by=?, reviewed_at=? WHERE id=?"
+                         [(or $uid "superadmin") (now-iso) $id])
+                (res-ok {"rejected" true})))))))))
+
+;; ── 신청 상태 확인 (본인용, name+club_slug) ───────────────────
+(server-get "/api/:slug/join-request/status"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $name (get (get $req "query") "name")
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $name) (res-err "name 필수")
+          (let [$rows (db-query DB
+                        "SELECT id, status, created_at, reviewed_at FROM join_requests WHERE club_id=? AND name=? ORDER BY created_at DESC LIMIT 1"
+                        [(get $club "id") $name])]
+            (if (empty? $rows)
+              (res-ok {"status" "none"})
+              (res-ok (first $rows)))))))))

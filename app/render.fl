@@ -1,556 +1,494 @@
-(define CHAT_PORT "30321")
-
-(define CSS "
-*{box-sizing:border-box;margin:0;padding:0}
+;; ── 공통 CSS ──────────────────────────────────────────────────
+(define CSS "*{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh}
-.app{max-width:480px;margin:0 auto;position:relative;min-height:100vh;padding-bottom:64px}
+.app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:68px}
 header{background:#161b22;border-bottom:1px solid #30363d;padding:10px 14px;display:flex;align-items:center;gap:8px}
-header h1{font-size:15px;font-weight:700;color:#58a6ff;white-space:nowrap}
-.tab-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#161b22;border-top:1px solid #30363d;display:flex;z-index:100}
-.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 2px;cursor:pointer;color:#8b949e;font-size:9px;gap:1px;transition:color .2s}
-.tab-item.active{color:#58a6ff}
-.tab-item svg{width:20px;height:20px}
-.page{padding:14px;display:none}
-.page.active{display:block}
-.page-full{padding:0;display:none}
-.page-full.active{display:block}
+header h1{font-size:15px;font-weight:700;color:#58a6ff}
+.club-tag{margin-left:auto;font-size:11px;color:#3fb950;font-weight:600;background:#1a4a1a;padding:2px 8px;border-radius:10px}
+.user-tag{font-size:11px;color:#8b949e;margin-left:4px}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#161b22;border-top:1px solid #30363d;display:flex;z-index:100}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;padding:7px 2px;color:#8b949e;font-size:9px;gap:2px;text-decoration:none}
+.nav a.on{color:#58a6ff}
+.nav svg{width:20px;height:20px}
+.pg{padding:14px}
 .card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;margin-bottom:10px}
 .card h3{font-size:14px;font-weight:600;margin-bottom:4px}
 .card p{font-size:12px;color:#8b949e}
-.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600}
-.badge-open{background:#1a4a1a;color:#3fb950}
-.badge-completed{background:#1a2a4a;color:#58a6ff}
-.badge-ZEN-1{background:#1a2a2a;color:#8b949e}.badge-ZEN-2{background:#1a2530;color:#58a6ff}
-.badge-ZEN-3{background:#2a2a0a;color:#ffd700}.badge-ZEN-MAX{background:#1a1a3a;color:#b9f2ff}
-.btn{padding:7px 14px;border-radius:6px;border:none;cursor:pointer;font-size:12px;font-weight:600}
-.btn-primary{background:#238636;color:#fff}
-.btn-danger{background:#b91c1c;color:#fff}
-.btn-secondary{background:#21262d;color:#e6edf3;border:1px solid #30363d}
-.btn-like{background:none;border:none;cursor:pointer;color:#8b949e;font-size:12px;padding:2px 6px}
-.btn-like.liked{color:#e0245e}
-.stat-row{display:flex;gap:8px;margin-bottom:14px}
-.stat-box{flex:1;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px;text-align:center}
-.stat-box .num{font-size:20px;font-weight:700;color:#58a6ff}
-.stat-box .label{font-size:10px;color:#8b949e;margin-top:2px}
+.row{display:flex;gap:8px;margin-bottom:14px}
+.box{flex:1;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px;text-align:center}
+.box .n{font-size:20px;font-weight:700;color:#58a6ff}
+.box .l{font-size:10px;color:#8b949e;margin-top:2px}
+.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;margin-top:4px}
+.g{background:#1a4a1a;color:#3fb950}
+.b{background:#1a2a4a;color:#58a6ff}
+.r{background:#4a1a1a;color:#f85149}
+.y{background:#3a2a10;color:#d29922}
 input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px 10px;color:#e6edf3;font-size:13px;margin-bottom:8px;outline:none}
-input:focus,textarea:focus{border-color:#58a6ff}
-#club-name-tag{margin-left:auto;font-size:11px;color:#3fb950;font-weight:600;background:#1a4a1a;padding:2px 8px;border-radius:10px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
-#user-badge{font-size:11px;color:#8b949e;margin-left:4px;white-space:nowrap}
+.btn{display:inline-block;padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:600;text-decoration:none;text-align:center}
+.btn-p{background:#238636;color:#fff}
+.btn-d{background:#b91c1c;color:#fff}
+.btn-s{background:#21262d;color:#e6edf3;border:1px solid #30363d}
+.btn-w{width:100%;display:block;margin-bottom:8px}
+.req-card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;margin-bottom:8px}
+.alert{padding:10px 14px;border-radius:6px;margin-bottom:12px;font-size:13px}
+.alert-ok{background:#1a4a1a;color:#3fb950;border:1px solid #238636}
+.alert-err{background:#4a1a1a;color:#f85149;border:1px solid #b91c1c}
 .feed-card{background:#161b22;border:1px solid #30363d;border-radius:10px;margin-bottom:12px;overflow:hidden}
-.feed-header{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
-.feed-avatar{width:34px;height:34px;border-radius:50%;background:#238636;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0}
-.feed-name{font-size:13px;font-weight:600}
-.feed-time{font-size:11px;color:#8b949e}
-.feed-photo{width:100%;max-height:300px;object-fit:cover}
-.feed-body{padding:8px 12px}
-.feed-actions{padding:4px 12px 10px;display:flex;align-items:center;gap:12px}
-.contest-rank{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #21262d}
-.contest-rank:last-child{border:none}
-.rank-num{font-size:16px;font-weight:700;color:#58a6ff;min-width:24px}
-.rank-1{color:#ffd700}.rank-2{color:#c0c0c0}.rank-3{color:#cd7f32}
-.chat-wrap{height:calc(100vh - 112px);border:none;width:100%;display:block}
-")
+.feed-head{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#238636;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;flex-shrink:0}
+.feed-photo{width:100%;max-height:280px;object-fit:cover}
+.rank1{color:#ffd700}.rank2{color:#c0c0c0}.rank3{color:#cd7f32}")
 
-(defn render-page []
-  (str "<!DOCTYPE html>
-<html lang='ko'>
-<head>
-<meta charset='UTF-8'>
-<meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>🚴 자전거 동호회</title>
-<style>" CSS "</style>
-</head>
-<body>
-<div class='app'>
-  <header>
-    <svg width='18' height='18' viewBox='0 0 24 24' fill='#58a6ff'><circle cx='5.5' cy='17.5' r='3.5'/><circle cx='18.5' cy='17.5' r='3.5'/><path d='M15 6H9l-3 8h12l-3-8z' fill='none' stroke='#58a6ff' stroke-width='1.5'/></svg>
-    <h1>자전거 동호회</h1>
-    <span id='club-name-tag'></span>
-    <span id='user-badge'></span>
-  </header>
+;; ── URL / 리다이렉트 헬퍼 ─────────────────────────────────────
+(defn bc-url [$slug $tab $token $extra]
+  (str "/?slug=" (or $slug "") "&tab=" (or $tab "home")
+       (if (nil-or-empty? $token) "" (str "&token=" $token))
+       (or $extra "")))
 
-  <!-- 동호회 선택 오버레이 -->
-  <div id='slug-overlay' style='display:none;padding:40px 16px;text-align:center'>
-    <h2 style='color:#58a6ff;margin-bottom:8px'>동호회 선택</h2>
-    <p style='color:#8b949e;font-size:13px;margin-bottom:20px'>접속할 동호회 주소를 입력하세요</p>
-    <input id='slug-input' placeholder='동호회 주소 (예: hangang-riders)' style='text-align:center' />
-    <button class='btn btn-primary' style='width:100%' onclick='setSlug()'>접속</button>
-    <div id='slug-clubs' style='margin-top:20px'></div>
-  </div>
+(defn redirect-to [$url]
+  (server-html (str "<html><head><meta http-equiv='refresh' content='0;url=" $url "'></head></html>")))
 
-  <!-- 홈 대시보드 -->
-  <div class='page active' id='page-home'>
-    <div class='stat-row'>
-      <div class='stat-box'><div class='num' id='stat-rides'>-</div><div class='label'>라이딩</div></div>
-      <div class='stat-box'><div class='num' id='stat-members'>-</div><div class='label'>회원</div></div>
-      <div class='stat-box'><div class='num' id='stat-courses'>-</div><div class='label'>코스</div></div>
-    </div>
-    <h3 style='margin-bottom:10px;font-size:13px;color:#8b949e'>다음 라이딩</h3>
-    <div id='upcoming-rides'><div class='card'><p>불러오는 중...</p></div></div>
-  </div>
+(defn h [$s]
+  (if (nil? $s) ""
+    (-> (str $s)
+        (str-replace "&" "&amp;")
+        (str-replace "<" "&lt;")
+        (str-replace ">" "&gt;")
+        (str-replace "\"" "&quot;"))))
 
-  <!-- 라이딩 -->
-  <div class='page' id='page-rides'>
-    <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:12px'>
-      <strong style='font-size:15px'>라이딩 일정</strong>
-      <button class='btn btn-primary' onclick='showCreateRide()'>+ 등록</button>
-    </div>
-    <div id='rides-list'></div>
-  </div>
+;; ── 네비게이션 ───────────────────────────────────────────────
+(defn render-nav [$slug $token $cur]
+  (defn nav-a [$tab $label $icon]
+    (str "<a href='" (bc-url $slug $tab $token "") "' class='" (if (= $cur $tab) "on" "") "'>"
+         "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>" $icon "</svg>"
+         $label "</a>"))
+  (str "<nav class='nav'>"
+       (nav-a "home"    "홈"    "<path d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>")
+       (nav-a "rides"   "라이딩" "<circle cx='5.5' cy='17.5' r='3'/><circle cx='18.5' cy='17.5' r='3'/><path d='M15 6H9l-2.5 8h11L15 6z'/>")
+       (nav-a "feed"    "피드"   "<rect x='3' y='3' width='18' height='18' rx='2'/><circle cx='8.5' cy='8.5' r='1.5'/><polyline points='21 15 16 10 5 21'/>")
+       (nav-a "archive" "순위"   "<polyline points='22 12 18 12 15 21 9 3 6 12 2 12'/>")
+       (nav-a "more"    "더보기" "<line x1='3' y1='12' x2='21' y2='12'/><line x1='3' y1='6' x2='21' y2='6'/><line x1='3' y1='18' x2='21' y2='18'/>")
+       "</nav>"))
 
-  <!-- SNS 피드 -->
-  <div class='page' id='page-sns'>
-    <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:12px'>
-      <strong style='font-size:15px'>피드</strong>
-      <button class='btn btn-primary' onclick='showPostFeed()'>+ 올리기</button>
-    </div>
-    <div id='feed-list'></div>
-  </div>
+;; ── 레이아웃 ─────────────────────────────────────────────────
+(defn render-layout [$slug $token $tab $club-name $user-name $content]
+  (str "<!DOCTYPE html><html lang='ko'><head>"
+       "<meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+       "<title>🚴 " (h $club-name) "</title>"
+       "<style>" CSS "</style></head><body><div class='app'>"
+       "<header>"
+       "<svg width='18' height='18' viewBox='0 0 24 24' fill='#58a6ff'><circle cx='5.5' cy='17.5' r='3.5'/><circle cx='18.5' cy='17.5' r='3.5'/><path d='M15 6H9l-3 8h12l-3-8z' fill='none' stroke='#58a6ff' stroke-width='1.5'/></svg>"
+       "<h1>자전거 동호회</h1>"
+       (if (not (nil-or-empty? $club-name)) (str "<span class='club-tag'>" (h $club-name) "</span>") "")
+       (if (not (nil-or-empty? $user-name)) (str "<span class='user-tag'>" (h $user-name) "</span>") "")
+       "</header>"
+       "<div class='pg'>" $content "</div>"
+       (render-nav $slug $token $tab)
+       "</div></body></html>"))
 
-  <!-- 대화방 -->
-  <div class='page-full' id='page-chat'>
-    <iframe id='chat-frame' class='chat-wrap' src='' frameborder='0'></iframe>
-  </div>
+;; ── 동호회 선택 페이지 ────────────────────────────────────────
+(defn render-club-select [$msg]
+  (let [$clubs (db-query DB "SELECT slug,name,location,description FROM clubs WHERE deleted_at IS NULL ORDER BY name" [])]
+    (str "<!DOCTYPE html><html lang='ko'><head>"
+         "<meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+         "<title>자전거 동호회</title><style>" CSS "</style></head><body>"
+         "<div class='app'><div class='pg' style='padding-top:40px'>"
+         "<div style='text-align:center;margin-bottom:24px'>"
+         "<svg width='48' height='48' viewBox='0 0 24 24' fill='#58a6ff' style='margin-bottom:8px'><circle cx='5.5' cy='17.5' r='3.5'/><circle cx='18.5' cy='17.5' r='3.5'/><path d='M15 6H9l-3 8h12l-3-8z' fill='none' stroke='#58a6ff' stroke-width='1.5'/></svg>"
+         "<h2 style='color:#58a6ff;margin-bottom:4px'>자전거 동호회</h2>"
+         "<p style='color:#8b949e;font-size:13px'>동호회를 선택하거나 주소를 입력하세요</p></div>"
+         (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-err'>" (h $msg) "</div>") "")
+         "<form method='GET' action='/'>"
+         "<input name='slug' placeholder='동호회 주소 (예: hangang-riders)' style='text-align:center' />"
+         "<button type='submit' class='btn btn-p btn-w'>접속</button></form>"
+         "<div style='margin-top:20px'>"
+         (str-join "" (map (fn [$c]
+           (str "<div class='card' style='display:flex;justify-content:space-between;align-items:center'>"
+                "<div><h3>" (h (get $c "name")) "</h3>"
+                "<p>" (h (or (get $c "location") "")) "</p></div>"
+                "<div style='display:flex;gap:6px;flex-shrink:0;margin-left:8px'>"
+                "<a href='/?slug=" (h (get $c "slug")) "' class='btn btn-s' style='font-size:11px;padding:4px 10px'>접속</a>"
+                "<a href='/join-form?slug=" (h (get $c "slug")) "' class='btn btn-p' style='font-size:11px;padding:4px 10px'>가입신청</a>"
+                "</div></div>")) $clubs))
+         "</div></div></div></body></html>")))
 
-  <!-- 아카이브 (순위+코스) -->
-  <div class='page' id='page-archive'>
-    <h3 style='margin-bottom:12px;font-size:15px'>ZEN 랭킹</h3>
-    <div id='leaderboard-list'></div>
+;; ── 홈 ───────────────────────────────────────────────────────
+(defn render-home [$slug $club $uid $token]
+  (let [$club-id  (get $club "id")
+        $rides    (db-query DB "SELECT * FROM rides WHERE club_id=? AND status='open' AND deleted_at IS NULL ORDER BY scheduled_at ASC LIMIT 5" [$club-id])
+        $m-count  (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
+        $r-count  (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
+        $c-count  (count (db-query DB "SELECT id FROM courses WHERE club_id=? AND deleted_at IS NULL" [$club-id]))]
+    (str "<div class='row'>"
+         "<div class='box'><div class='n'>" $r-count "</div><div class='l'>라이딩</div></div>"
+         "<div class='box'><div class='n'>" $m-count "</div><div class='l'>회원</div></div>"
+         "<div class='box'><div class='n'>" $c-count "</div><div class='l'>코스</div></div>"
+         "</div>"
+         "<h3 style='font-size:13px;color:#8b949e;margin-bottom:10px'>예정 라이딩</h3>"
+         (if (empty? $rides)
+           "<div class='card'><p>예정된 라이딩 없음</p></div>"
+           (str-join "" (map (fn [$r]
+             (str "<div class='card'><h3>" (h (get $r "title")) "</h3>"
+                  "<p>" (h (get $r "scheduled_at")) (if (not (nil-or-empty? (get $r "meet_point"))) (str " · " (h (get $r "meet_point"))) "") "</p>"
+                  "<span class='badge g'>모집중</span></div>")) $rides))))))
 
-    <h3 style='margin:16px 0 10px;font-size:15px'>대회</h3>
-    <div id='contests-list'></div>
-    <button class='btn btn-primary' style='margin-bottom:12px' onclick='showCreateContest()'>+ 대회 만들기</button>
+;; ── 라이딩 ───────────────────────────────────────────────────
+(defn render-rides [$slug $club $uid $token $msg]
+  (let [$club-id (get $club "id")
+        $rides   (db-query DB "SELECT * FROM rides WHERE club_id=? AND deleted_at IS NULL ORDER BY scheduled_at DESC" [$club-id])]
+    (str (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-ok'>" (h $msg) "</div>") "")
+         "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:12px'>"
+         "<strong style='font-size:15px'>라이딩 일정</strong>"
+         (if (not (nil-or-empty? $uid))
+           (str "<a href='/ride-form?slug=" $slug "&token=" $token "' class='btn btn-p' style='font-size:12px;padding:5px 12px'>+ 등록</a>")
+           "")
+         "</div>"
+         (if (empty? $rides)
+           "<div class='card'><p>등록된 라이딩 없음</p></div>"
+           (str-join "" (map (fn [$r]
+             (let [$rid (get $r "id")]
+               (str "<div class='card'><h3>" (h (get $r "title")) "</h3>"
+                    "<p>" (h (get $r "scheduled_at")) (if (not (nil-or-empty? (get $r "meet_point"))) (str " · " (h (get $r "meet_point"))) "") "</p>"
+                    "<span class='badge " (if (= (get $r "status") "open") "g" "b") "'>" (h (get $r "status")) "</span>"
+                    (if (and (not (nil-or-empty? $uid)) (= (get $r "status") "open"))
+                      (str "<form method='POST' action='/action/join-ride' style='display:inline;margin-left:8px'>"
+                           "<input type='hidden' name='slug' value='" $slug "'>"
+                           "<input type='hidden' name='token' value='" $token "'>"
+                           "<input type='hidden' name='ride_id' value='" $rid "'>"
+                           "<button type='submit' class='btn btn-p' style='font-size:11px;padding:2px 8px'>참가</button></form>")
+                      "")
+                    "</div>"))) $rides))))))
 
-    <h3 style='margin:16px 0 10px;font-size:15px'>코스</h3>
-    <div id='courses-list'></div>
-  </div>
+;; ── SNS 피드 ─────────────────────────────────────────────────
+(defn render-feed [$slug $club $uid $token $msg]
+  (let [$club-id (get $club "id")
+        $posts   (db-query DB "SELECT f.*,m.name as mname FROM feed_posts f LEFT JOIN members m ON m.id=f.member_id WHERE f.club_id=? AND f.deleted_at IS NULL ORDER BY f.created_at DESC LIMIT 30" [$club-id])]
+    (str (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-ok'>" (h $msg) "</div>") "")
+         "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:12px'>"
+         "<strong style='font-size:15px'>피드</strong>"
+         (if (not (nil-or-empty? $uid))
+           (str "<a href='/feed-form?slug=" $slug "&token=" $token "' class='btn btn-p' style='font-size:12px;padding:5px 12px'>+ 올리기</a>")
+           "")
+         "</div>"
+         (if (empty? $posts)
+           "<div class='card'><p>첫 글을 올려보세요!</p></div>"
+           (str-join "" (map (fn [$p]
+             (let [$pname (or (get $p "mname") "?")
+                   $pid   (get $p "id")]
+               (str "<div class='feed-card'>"
+                    "<div class='feed-head'>"
+                    "<div class='avatar'>" (str-slice $pname 0 1) "</div>"
+                    "<div><div style='font-size:13px;font-weight:600'>" (h $pname) "</div>"
+                    "<div style='font-size:11px;color:#8b949e'>" (str-slice (or (get $p "created_at") "") 0 10) "</div></div></div>"
+                    (if (not (nil-or-empty? (get $p "photo_url")))
+                      (str "<img class='feed-photo' src='" (h (get $p "photo_url")) "' />")
+                      "")
+                    (if (not (nil-or-empty? (get $p "content")))
+                      (str "<div style='padding:8px 12px'>" (h (get $p "content")) "</div>")
+                      "")
+                    "<div style='padding:4px 12px 10px;display:flex;align-items:center;gap:10px'>"
+                    "<span style='color:#8b949e;font-size:12px'>❤ " (or (get $p "likes_count") 0) "</span>"
+                    (if (not (nil-or-empty? $uid))
+                      (str "<form method='POST' action='/action/like' style='display:inline'>"
+                           "<input type='hidden' name='slug' value='" $slug "'>"
+                           "<input type='hidden' name='token' value='" $token "'>"
+                           "<input type='hidden' name='post_id' value='" $pid "'>"
+                           "<input type='hidden' name='tab' value='feed'>"
+                           "<button type='submit' class='btn btn-s' style='font-size:11px;padding:1px 8px'>좋아요</button></form>")
+                      "")
+                    "</div></div>"))) $posts))))))
 
-  <!-- 라운지 + 시스템 -->
-  <div class='page' id='page-more'>
-    <!-- 게시판 -->
-    <div style='margin-bottom:16px'>
-      <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px'>
-        <strong style='font-size:14px'>게시판</strong>
-      </div>
-      <div style='display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap'>
-        <button class='btn btn-secondary' style='font-size:11px;padding:3px 8px' onclick='loadPosts(\"\")'>전체</button>
-        <button class='btn btn-secondary' style='font-size:11px;padding:3px 8px' onclick='loadPosts(\"notice\")'>공지</button>
-        <button class='btn btn-secondary' style='font-size:11px;padding:3px 8px' onclick='loadPosts(\"free\")'>자유</button>
-        <button class='btn btn-secondary' style='font-size:11px;padding:3px 8px' onclick='loadPosts(\"gear\")'>장비</button>
-      </div>
-      <div id='posts-list'></div>
-    </div>
+;; ── 순위/대회/코스 ────────────────────────────────────────────
+(defn render-archive [$slug $club $uid $token]
+  (let [$club-id  (get $club "id")
+        $leaders  (db-query DB "SELECT name,level,zen_points,total_distance_km,ride_count FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL ORDER BY zen_points DESC LIMIT 10" [$club-id])
+        $contests (db-query DB "SELECT * FROM contests WHERE club_id=? AND deleted_at IS NULL ORDER BY start_date DESC" [$club-id])
+        $courses  (db-query DB "SELECT * FROM courses WHERE club_id=? AND deleted_at IS NULL ORDER BY created_at DESC" [$club-id])]
+    (str "<h3 style='font-size:15px;margin-bottom:10px'>ZEN 랭킹</h3>"
+         (if (empty? $leaders)
+           "<div class='card'><p>아직 랭킹 없음</p></div>"
+           (str-join "" (map-indexed (fn [$i $m]
+             (let [$rclass (cond (= $i 0) "rank1" (= $i 1) "rank2" (= $i 2) "rank3" true "")]
+               (str "<div class='card' style='display:flex;align-items:center;gap:10px'>"
+                    "<strong class='" $rclass "' style='font-size:16px;min-width:22px'>" (+ $i 1) "</strong>"
+                    "<div><div>" (h (get $m "name")) " <span class='badge b'>" (or (get $m "level") "ZEN-1") "</span></div>"
+                    "<div style='font-size:11px;color:#8b949e'>"
+                    (int (or (get $m "total_distance_km") 0)) "km · " (or (get $m "ride_count") 0) "회</div></div></div>")))
+           $leaders)))
+         "<h3 style='font-size:15px;margin:16px 0 10px'>대회</h3>"
+         (if (and (not (nil-or-empty? $uid)) (admin? $uid))
+           (str "<a href='/contest-form?slug=" $slug "&token=" $token "' class='btn btn-p' style='font-size:12px;padding:5px 12px;margin-bottom:10px;display:inline-block'>+ 대회 만들기</a>")
+           "")
+         (if (empty? $contests)
+           "<div class='card'><p>등록된 대회 없음</p></div>"
+           (str-join "" (map (fn [$c]
+             (str "<a href='/contest?slug=" $slug "&id=" (get $c "id") "&token=" $token "' style='text-decoration:none'>"
+                  "<div class='card'><h3>" (h (get $c "title")) "</h3>"
+                  "<p>" (or (get $c "start_date") "") (if (not (nil-or-empty? (get $c "end_date"))) (str " ~ " (get $c "end_date")) "") "</p>"
+                  "<span class='badge " (if (= (get $c "status") "open") "g" "b") "'>" (h (get $c "status")) "</span>"
+                  "</div></a>")) $contests)))
+         "<h3 style='font-size:15px;margin:16px 0 10px'>코스</h3>"
+         (if (empty? $courses)
+           "<div class='card'><p>등록된 코스 없음</p></div>"
+           (str-join "" (map (fn [$c]
+             (str "<div class='card'><h3>" (h (get $c "name")) "</h3>"
+                  "<p>" (or (get $c "distance_km") 0) "km · 고도 " (or (get $c "elevation_m") 0) "m · " (h (or (get $c "difficulty") "")) "</p></div>")) $courses))))))
 
-    <!-- 내 정보 / 로그인 -->
-    <div id='system-panel'>
-      <div id='login-form' style='display:none'>
-        <h3 style='margin-bottom:10px'>로그인</h3>
-        <input id='login-name' placeholder='이름' />
-        <input id='login-phone' placeholder='전화번호 (선택)' />
-        <button class='btn btn-primary' style='width:100%' onclick='doLogin()'>로그인</button>
-        <button class='btn btn-secondary' style='width:100%;margin-top:6px' onclick='changeClub()'>동호회 변경</button>
-      </div>
-      <div id='my-info' style='display:none'>
-        <h3 style='margin-bottom:10px;font-size:14px'>내 정보</h3>
-        <div class='card' id='my-card'></div>
-        <h3 style='margin:14px 0 8px;font-size:13px'>이달의 정산</h3>
-        <div id='finance-summary'></div>
-        <button class='btn btn-secondary' style='margin-top:10px;width:100%' onclick='changeClub()'>동호회 변경</button>
-        <button class='btn btn-danger' style='margin-top:6px;width:100%' onclick='doLogout()'>로그아웃</button>
-      </div>
-    </div>
-  </div>
+;; ── 더보기 (게시판 + 내정보 + 승인패널) ─────────────────────
+(defn render-more [$slug $club $uid $token $msg]
+  (let [$club-id (get $club "id")
+        $posts   (db-query DB "SELECT * FROM posts WHERE club_id=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC LIMIT 20" [$club-id])]
+    (str (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-ok'>" (h $msg) "</div>") "")
+         ;; 게시판
+         "<h3 style='font-size:15px;margin-bottom:10px'>게시판</h3>"
+         (if (empty? $posts)
+           "<div class='card'><p>게시글 없음</p></div>"
+           (str-join "" (map (fn [$p]
+             (str "<div class='card'><h3>" (if (= (get $p "pinned") 1) "📌 " "") (h (get $p "title")) "</h3>"
+                  "<p style='font-size:11px'>" (h (or (get $p "category") "")) " · " (str-slice (or (get $p "created_at") "") 0 10) "</p></div>")) $posts)))
+         ;; 내정보 / 로그인
+         "<hr style='border-color:#30363d;margin:16px 0'>"
+         (if (nil-or-empty? $uid)
+           ;; 로그인 폼
+           (str "<h3 style='font-size:14px;margin-bottom:10px'>로그인</h3>"
+                "<form method='POST' action='/action/login'>"
+                "<input type='hidden' name='slug' value='" $slug "'>"
+                "<input name='name' placeholder='이름' required />"
+                "<input name='phone' placeholder='전화번호 (선택)' />"
+                "<button type='submit' class='btn btn-p btn-w'>로그인</button></form>"
+                "<div style='margin-top:10px;text-align:center'>"
+                "<a href='/join-form?slug=" $slug "' style='color:#58a6ff;font-size:13px'>가입 신청하기 →</a></div>")
+           ;; 내 정보
+           (let [$me-rows (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$uid])
+                 $me      (if (empty? $me-rows) nil (first $me-rows))
+                 $month   (str-slice (now-iso) 0 7)
+                 $fin     (db-query DB "SELECT SUM(amount) as total FROM expenses WHERE club_id=? AND year_month=? AND deleted_at IS NULL" [$club-id $month])
+                 $total-e (or (get (first $fin) "total") 0)
+                 $m-cnt   (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
+                 $per     (if (> $m-cnt 0) (int (/ $total-e $m-cnt)) 0)]
+             (str "<h3 style='font-size:14px;margin-bottom:10px'>내 정보</h3>"
+                  "<div class='card'>"
+                  "<h3>" (h (get $me "name")) " <span class='badge b'>" (or (get $me "level") "ZEN-1") "</span></h3>"
+                  "<p style='margin-top:6px'>" (int (or (get $me "total_distance_km") 0)) "km · " (or (get $me "ride_count") 0) "회 참가</p>"
+                  "<p style='font-size:11px;color:#8b949e;margin-top:4px'>역할: " (h (or (get $me "role") "")) "</p></div>"
+                  "<div class='card'><p>이달 지출: " $total-e "원</p><p>인당 분담: " $per "원</p></div>"
+                  ;; 관리자: 가입 신청 대기
+                  (if (admin? $uid)
+                    (let [$reqs (db-query DB "SELECT * FROM join_requests WHERE club_id=? AND status='pending' ORDER BY created_at DESC" [$club-id])]
+                      (str "<hr style='border-color:#30363d;margin:14px 0'>"
+                           "<h3 style='font-size:14px;margin-bottom:8px'>가입 신청 대기 <span style='background:#b91c1c;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px'>" (count $reqs) "</span></h3>"
+                           (if (empty? $reqs)
+                             "<p style='color:#8b949e;font-size:12px'>대기 중인 신청 없음</p>"
+                             (str-join "" (map (fn [$r]
+                               (str "<div class='req-card'>"
+                                    "<div style='font-weight:600;font-size:13px'>" (h (get $r "name")) "</div>"
+                                    "<div style='font-size:11px;color:#8b949e'>" (h (or (get $r "phone") "")) (if (not (nil-or-empty? (get $r "bike_model"))) (str " · " (h (get $r "bike_model"))) "") "</div>"
+                                    (if (not (nil-or-empty? (get $r "message"))) (str "<div style='font-size:12px;margin:4px 0'>" (h (get $r "message")) "</div>") "")
+                                    "<div style='display:flex;gap:6px;margin-top:6px'>"
+                                    "<form method='POST' action='/action/approve-join' style='display:inline'>"
+                                    "<input type='hidden' name='slug' value='" $slug "'>"
+                                    "<input type='hidden' name='token' value='" $token "'>"
+                                    "<input type='hidden' name='req_id' value='" (get $r "id") "'>"
+                                    "<button type='submit' class='btn btn-p' style='font-size:11px;padding:3px 10px'>✅ 승인</button></form>"
+                                    "<form method='POST' action='/action/reject-join' style='display:inline'>"
+                                    "<input type='hidden' name='slug' value='" $slug "'>"
+                                    "<input type='hidden' name='token' value='" $token "'>"
+                                    "<input type='hidden' name='req_id' value='" (get $r "id") "'>"
+                                    "<button type='submit' class='btn btn-d' style='font-size:11px;padding:3px 10px'>❌ 거절</button></form>"
+                                    "</div></div>")) $reqs)))))
+                    "")
+                  "<form method='POST' action='/action/logout' style='margin-top:12px'>"
+                  "<input type='hidden' name='slug' value='" $slug "'>"
+                  "<button type='submit' class='btn btn-d btn-w'>로그아웃</button></form>"))))))
 
-  <nav class='tab-bar'>
-    <div class='tab-item active' onclick='switchTab(\"home\",this)'>
-      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/></svg>홈
-    </div>
-    <div class='tab-item' onclick='switchTab(\"rides\",this)'>
-      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='5.5' cy='17.5' r='3'/><circle cx='18.5' cy='17.5' r='3'/><path d='M15 6H9l-2.5 8h11L15 6z'/></svg>라이딩
-    </div>
-    <div class='tab-item' onclick='switchTab(\"sns\",this)'>
-      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><rect x='3' y='3' width='18' height='18' rx='2'/><circle cx='8.5' cy='8.5' r='1.5'/><polyline points='21 15 16 10 5 21'/></svg>피드
-    </div>
-    <div class='tab-item' onclick='switchTab(\"chat\",this)'>
-      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/></svg>대화방
-    </div>
-    <div class='tab-item' onclick='switchTab(\"archive\",this)'>
-      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><polyline points='22 12 18 12 15 21 9 3 6 12 2 12'/></svg>순위
-    </div>
-    <div class='tab-item' onclick='switchTab(\"more\",this)'>
-      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><line x1='3' y1='12' x2='21' y2='12'/><line x1='3' y1='6' x2='21' y2='6'/><line x1='3' y1='18' x2='21' y2='18'/></svg>더보기
-    </div>
-  </nav>
-</div>
+;; ── 가입신청 폼 페이지 ────────────────────────────────────────
+(server-get "/join-form"
+  (fn [$req]
+    (let [$slug (get (get $req "query") "slug")
+          $club (get-club-by-slug $slug)
+          $msg  (get (get $req "query") "msg")]
+      (if (nil? $club) (redirect-to "/")
+        (server-html
+          (str "<!DOCTYPE html><html lang='ko'><head><meta charset='UTF-8'>"
+               "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+               "<title>가입 신청</title><style>" CSS "</style></head><body>"
+               "<div class='app'><div class='pg' style='padding-top:24px'>"
+               "<h2 style='color:#58a6ff;margin-bottom:4px'>가입 신청</h2>"
+               "<p style='color:#8b949e;font-size:13px;margin-bottom:16px'>" (h (get $club "name")) "</p>"
+               (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-err'>" (h $msg) "</div>") "")
+               "<form method='POST' action='/action/join-request'>"
+               "<input type='hidden' name='slug' value='" $slug "'>"
+               "<input name='name' placeholder='이름 *' required />"
+               "<input name='phone' placeholder='전화번호' />"
+               "<input name='email' placeholder='이메일' />"
+               "<select name='blood_type'><option value=''>혈액형 선택</option>"
+               "<option value='A'>A형</option><option value='B'>B형</option>"
+               "<option value='AB'>AB형</option><option value='O'>O형</option></select>"
+               "<input name='bike_model' placeholder='자전거 기종 (예: Trek Domane)' />"
+               "<textarea name='message' placeholder='가입 인사 (선택)' rows='3' style='resize:none'></textarea>"
+               "<button type='submit' class='btn btn-p btn-w'>신청하기</button></form>"
+               "<a href='/?slug=" $slug "' style='display:block;text-align:center;color:#8b949e;font-size:13px;margin-top:10px'>← 돌아가기</a>"
+               "</div></div></body></html>"))))))
 
-<script>
-const API = '';
-const CHAT_URL = window.location.protocol + '//' + window.location.hostname + ':30321';
-let token = localStorage.getItem('bc_token');
-let me = JSON.parse(localStorage.getItem('bc_me') || 'null');
-let SLUG = localStorage.getItem('bc_slug') || '';
-let CLUB_NAME = localStorage.getItem('bc_club_name') || '';
-
-function api(path, opts={}) {
-  const h = {'Content-Type':'application/json'};
-  if (token) h['Authorization'] = 'Bearer ' + token;
-  return fetch(API + path, {...opts, headers: h}).then(r => r.json());
-}
-function slugApi(sub, opts={}) { return api('/api/' + SLUG + sub, opts); }
-
-function updateHeader() {
-  document.getElementById('club-name-tag').textContent = CLUB_NAME || SLUG || '';
-  document.getElementById('user-badge').textContent = me ? me.name : '';
-}
-
-function showSlugOverlay() {
-  document.getElementById('slug-overlay').style.display = 'block';
-  document.querySelectorAll('.page,.page-full').forEach(p => p.style.display = 'none');
-  document.querySelector('.tab-bar').style.display = 'none';
-  api('/api/clubs').then(res => {
-    if (!res.data) return;
-    document.getElementById('slug-clubs').innerHTML =
-      '<p style=\"font-size:12px;color:#8b949e;margin-bottom:8px\">또는 선택</p>' +
-      res.data.map(c =>
-        '<div class=\"card\" style=\"cursor:pointer;text-align:left\" onclick=\"pickClub(\\'' +
-        c.slug + '\\',\\'' + c.name.replace(/'/g,\"\\\\''\") + '\\')\">' +
-        '<h3>' + c.name + '</h3><p>' + (c.location||'') + '</p></div>'
-      ).join('');
-  });
-}
-
-function hideSlugOverlay() {
-  document.getElementById('slug-overlay').style.display = 'none';
-  document.querySelector('.tab-bar').style.display = '';
-  document.getElementById('page-home').style.display = 'block';
-  document.getElementById('page-home').classList.add('active');
-}
-
-function pickClub(slug, name) {
-  document.getElementById('slug-input').value = slug;
-  setSlug(name);
-}
-
-function setSlug(knownName) {
-  const val = document.getElementById('slug-input').value.trim();
-  if (!val) { alert('동호회 주소를 입력하세요'); return; }
-  api('/api/clubs/' + val).then(res => {
-    if (!res.data) { alert('동호회를 찾을 수 없습니다: ' + val); return; }
-    SLUG = val;
-    CLUB_NAME = knownName || res.data.name || val;
-    localStorage.setItem('bc_slug', SLUG);
-    localStorage.setItem('bc_club_name', CLUB_NAME);
-    updateHeader();
-    hideSlugOverlay();
-    loadHome();
-  });
-}
-
-function changeClub() {
-  SLUG = ''; CLUB_NAME = ''; token = null; me = null;
-  ['bc_slug','bc_club_name','bc_token','bc_me'].forEach(k => localStorage.removeItem(k));
-  updateHeader();
-  showSlugOverlay();
-}
-
-function switchTab(name, el) {
-  if (!SLUG && name !== 'more') { showSlugOverlay(); return; }
-  document.querySelectorAll('.page,.page-full').forEach(p => { p.classList.remove('active'); });
-  document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
-  const pg = document.getElementById('page-' + name);
-  if (pg) pg.classList.add('active');
-  el.classList.add('active');
-  if (name === 'home') loadHome();
-  if (name === 'rides') loadRides();
-  if (name === 'sns') loadFeed();
-  if (name === 'chat') loadChat();
-  if (name === 'archive') loadArchive();
-  if (name === 'more') { loadPosts(''); loadSystem(); }
-}
-
-function zenBadge(level) {
-  return '<span class=\"badge badge-' + (level||'ZEN-1') + '\">' + (level||'ZEN-1') + '</span>';
-}
-
-// ── 홈 ──────────────────────────────────────────────────────
-async function loadHome() {
-  if (!SLUG) { showSlugOverlay(); return; }
-  const [rides, members, courses] = await Promise.all([
-    slugApi('/rides?status=open'), slugApi('/members'), slugApi('/courses')
-  ]);
-  document.getElementById('stat-rides').textContent = rides.data ? rides.data.length : '-';
-  document.getElementById('stat-members').textContent = members.data ? members.data.length : '-';
-  document.getElementById('stat-courses').textContent = courses.data ? courses.data.length : '-';
-  const el = document.getElementById('upcoming-rides');
-  if (!rides.data || !rides.data.length) { el.innerHTML = '<div class=\"card\"><p>예정된 라이딩 없음</p></div>'; return; }
-  el.innerHTML = rides.data.slice(0,3).map(r =>
-    '<div class=\"card\"><h3>' + r.title + '</h3><p>' + r.scheduled_at + (r.meet_point ? ' · ' + r.meet_point : '') + '</p>' +
-    '<span class=\"badge badge-open\" style=\"margin-top:6px;display:inline-block\">모집중</span></div>'
-  ).join('');
-}
-
-// ── 라이딩 ──────────────────────────────────────────────────
-async function loadRides() {
-  if (!SLUG) return;
-  const res = await slugApi('/rides');
-  const el = document.getElementById('rides-list');
-  if (!res.data || !res.data.length) { el.innerHTML = '<div class=\"card\"><p>등록된 라이딩 없음</p></div>'; return; }
-  el.innerHTML = res.data.map(r =>
-    '<div class=\"card\"><h3>' + r.title + '</h3><p>' + r.scheduled_at + (r.meet_point ? ' · '+r.meet_point : '') + '</p>' +
-    '<div style=\"margin-top:8px;display:flex;gap:6px\"><span class=\"badge badge-' + r.status + '\">' + r.status + '</span>' +
-    (token ? '<button class=\"btn btn-primary\" style=\"font-size:11px;padding:2px 8px\" onclick=\"joinRide(\\'' + r.id + '\\')\" >참가</button>' : '') +
-    '</div></div>'
-  ).join('');
-}
-
-async function joinRide(id) {
-  if (!token) { alert('로그인이 필요합니다'); return; }
-  const res = await slugApi('/rides/' + id + '/join', {method:'POST', body:'{}'});
-  alert(res.data ? '참가 완료!' : (res.error || '오류'));
-  loadRides();
-}
-
-function showCreateRide() {
-  if (!token) { alert('로그인이 필요합니다'); return; }
-  const title = prompt('라이딩 제목'); if (!title) return;
-  const sched = prompt('일정 (예: 2026-06-01 06:00)'); if (!sched) return;
-  const meet = prompt('집결지 (선택)');
-  slugApi('/rides', {method:'POST', body: JSON.stringify({title, scheduled_at: sched, meet_point: meet})})
-    .then(() => loadRides());
-}
-
-// ── SNS 피드 ────────────────────────────────────────────────
-async function loadFeed() {
-  if (!SLUG) return;
-  const res = await slugApi('/feed');
-  const el = document.getElementById('feed-list');
-  if (!res.data || !res.data.length) { el.innerHTML = '<div class=\"card\"><p>피드 없음 — 첫 글을 올려보세요!</p></div>'; return; }
-  el.innerHTML = res.data.map(p => {
-    const initial = (p.member_name||'?')[0];
-    const ago = timeAgo(p.created_at);
-    return '<div class=\"feed-card\">' +
-      '<div class=\"feed-header\">' +
-      '<div class=\"feed-avatar\">' + initial + '</div>' +
-      '<div><div class=\"feed-name\">' + (p.member_name||'알 수 없음') + '</div>' +
-      '<div class=\"feed-time\">' + ago + '</div></div></div>' +
-      (p.photo_url ? '<img class=\"feed-photo\" src=\"' + p.photo_url + '\" onerror=\"this.style.display=\\'none\\'\" />' : '') +
-      (p.content ? '<div class=\"feed-body\">' + escHtml(p.content) + '</div>' : '') +
-      '<div class=\"feed-actions\">' +
-      '<button class=\"btn-like\" onclick=\"toggleLike(\\'' + p.id + '\\',this)\">' +
-      '❤ <span>' + (p.likes_count||0) + '</span></button>' +
-      (me && (me.id === p.member_id || me.role === 'admin') ?
-        '<button class=\"btn btn-secondary\" style=\"font-size:10px;padding:1px 6px;margin-left:auto\" onclick=\"delFeed(\\'' + p.id + '\\')\" >삭제</button>' : '') +
-      '</div></div>';
-  }).join('');
-}
-
-function showPostFeed() {
-  if (!token) { alert('로그인이 필요합니다'); return; }
-  const content = prompt('내용을 입력하세요');
-  if (!content) return;
-  const photo = prompt('사진 URL (선택, 없으면 빈칸)') || '';
-  slugApi('/feed', {method:'POST', body: JSON.stringify({content, photo_url: photo||null})})
-    .then(r => { if (r.ok) loadFeed(); else alert(r.error||'오류'); });
-}
-
-async function toggleLike(postId, btn) {
-  if (!token) { alert('로그인이 필요합니다'); return; }
-  const res = await slugApi('/feed/' + postId + '/like', {method:'POST', body:'{}'});
-  if (res.ok) {
-    const span = btn.querySelector('span');
-    const cur = parseInt(span.textContent);
-    span.textContent = res.data.liked ? cur + 1 : Math.max(0, cur - 1);
-    btn.classList.toggle('liked', res.data.liked);
-  }
-}
-
-async function delFeed(id) {
-  if (!confirm('삭제할까요?')) return;
-  await slugApi('/feed/' + id, {method:'DELETE'});
-  loadFeed();
-}
-
-// ── 대화방 (dclub-chat 임베드) ──────────────────────────────
-function loadChat() {
-  const frame = document.getElementById('chat-frame');
-  if (!token) {
-    frame.srcdoc = '<body style=\"background:#0d1117;color:#8b949e;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif\"><p>로그인 후 이용 가능합니다</p></body>';
-    return;
-  }
-  const chatSrc = CHAT_URL + '/?token=' + token + '&slug=' + SLUG;
-  if (frame.src !== chatSrc) frame.src = chatSrc;
-}
-
-// ── 아카이브 (순위+대회+코스) ────────────────────────────────
-async function loadArchive() {
-  if (!SLUG) return;
-  const [lb, courses, contests] = await Promise.all([
-    slugApi('/members/leaderboard'), slugApi('/courses'), slugApi('/contests')
-  ]);
-  // 랭킹
-  const lbEl = document.getElementById('leaderboard-list');
-  if (lb.data && lb.data.length)
-    lbEl.innerHTML = lb.data.slice(0,10).map((m,i) =>
-      '<div class=\"card\" style=\"display:flex;align-items:center;gap:10px\">' +
-      '<strong class=\"rank-' + (i+1) + '\" style=\"min-width:22px;font-size:16px\">' + (i+1) + '</strong>' +
-      '<div><div>' + m.name + ' ' + zenBadge(m.level) + '</div>' +
-      '<div style=\"font-size:11px;color:#8b949e\">' + (m.total_distance_km||0).toFixed(0) + 'km · ' + (m.ride_count||0) + '회</div></div></div>'
-    ).join('');
-  else lbEl.innerHTML = '<div class=\"card\"><p>아직 랭킹 없음</p></div>';
-
-  // 대회
-  const ctEl = document.getElementById('contests-list');
-  if (contests.data && contests.data.length)
-    ctEl.innerHTML = contests.data.map(c =>
-      '<div class=\"card\" style=\"cursor:pointer\" onclick=\"showContest(\\'' + c.id + '\\')\">' +
-      '<h3>' + c.title + '</h3><p>' + (c.start_date||'') + (c.end_date ? ' ~ '+c.end_date : '') + '</p>' +
-      '<span class=\"badge badge-' + c.status + '\">' + c.status + '</span></div>'
-    ).join('');
-  else ctEl.innerHTML = '';
-
-  // 코스
-  const cEl = document.getElementById('courses-list');
-  if (courses.data && courses.data.length)
-    cEl.innerHTML = courses.data.map(c =>
-      '<div class=\"card\"><h3>' + c.name + '</h3><p>' + c.distance_km + 'km · 고도 ' + c.elevation_m + 'm · ' + c.difficulty + '</p></div>'
-    ).join('');
-  else cEl.innerHTML = '<div class=\"card\"><p>등록된 코스 없음</p></div>';
-}
-
-async function showContest(id) {
-  const res = await slugApi('/contests/' + id);
-  if (!res.data) return;
-  const c = res.data;
-  let html = '<h3 style=\"margin-bottom:8px\">' + c.title + '</h3>';
-  if (c.description) html += '<p style=\"color:#8b949e;margin-bottom:12px\">' + escHtml(c.description) + '</p>';
-  (c.rankings||[]).forEach(r => {
-    const cat = r.category;
-    html += '<div style=\"margin-bottom:14px\"><strong style=\"font-size:13px\">' + cat.name + (cat.prize ? ' 🏆 ' + cat.prize : '') + '</strong>';
-    if (!r.records || !r.records.length) { html += '<p style=\"color:#8b949e;font-size:12px\">기록 없음</p>'; }
-    else r.records.slice(0,3).forEach((rec, i) => {
-      html += '<div class=\"contest-rank\"><span class=\"rank-num rank-' + (i+1) + '\">' + (i+1) + '</span>' +
-        '<span>' + rec.member_name + '</span>' +
-        '<span style=\"margin-left:auto;font-weight:700\">' + rec.value + (cat.unit ? ' ' + cat.unit : '') + '</span></div>';
-    });
-    html += '</div>';
-    if (token && me && me.role === 'admin') {
-      html += '<button class=\"btn btn-secondary\" style=\"font-size:11px;margin-top:4px\" onclick=\"addRecord(\\'' + id + '\\',\\'' + cat.id + '\\',\\'' + cat.unit + '\\')\" >기록 등록</button>';
-    }
-  });
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:999;overflow-y:auto;padding:20px';
-  overlay.innerHTML = '<div style=\"max-width:480px;margin:0 auto;background:#161b22;border-radius:10px;padding:16px\">' +
-    '<button onclick=\"this.parentElement.parentElement.remove()\" style=\"float:right;background:none;border:none;color:#8b949e;cursor:pointer;font-size:18px\">✕</button>' +
-    html + '</div>';
-  document.body.appendChild(overlay);
-}
-
-function addRecord(contestId, catId, unit) {
-  const val = prompt('기록 입력' + (unit ? ' (' + unit + ')' : ''));
-  if (!val) return;
-  const note = prompt('메모 (선택)') || '';
-  slugApi('/contests/' + contestId + '/records', {method:'POST', body: JSON.stringify({category_id: catId, value: parseFloat(val), note})})
-    .then(r => { if (r.ok) { alert('기록 등록 완료!'); loadArchive(); } else alert(r.error||'오류'); });
-}
-
-function showCreateContest() {
-  if (!token || !me || me.role !== 'admin') { alert('관리자만 대회를 만들 수 있습니다'); return; }
-  const title = prompt('대회명'); if (!title) return;
-  const start = prompt('시작일 (예: 2026-06-01)') || '';
-  const end = prompt('종료일 (예: 2026-06-30)') || '';
-  const desc = prompt('설명 (선택)') || '';
-  const catStr = prompt('카테고리 입력 (예: 속도:km/h:1등상품, 등반:m:2등상품)') || '';
-  const categories = catStr.split(',').filter(s=>s.trim()).map(s => {
-    const parts = s.trim().split(':');
-    return {name: parts[0]||'', unit: parts[1]||'', prize: parts[2]||''};
-  });
-  slugApi('/contests', {method:'POST', body: JSON.stringify({title, start_date: start, end_date: end, description: desc, categories})})
-    .then(r => { if (r.ok) { alert('대회 생성 완료!'); loadArchive(); } else alert(r.error||'오류'); });
-}
-
-// ── 게시판 ──────────────────────────────────────────────────
-async function loadPosts(category) {
-  if (!SLUG) return;
-  const res = await slugApi('/posts' + (category ? '?category=' + category : ''));
-  const el = document.getElementById('posts-list');
-  if (!res.data || !res.data.length) { el.innerHTML = '<div class=\"card\"><p>게시글 없음</p></div>'; return; }
-  el.innerHTML = res.data.map(p =>
-    '<div class=\"card\"><h3>' + (p.pinned ? '📌 ' : '') + escHtml(p.title) + '</h3>' +
-    '<p style=\"font-size:11px;color:#8b949e\">' + p.category + ' · ' + (p.created_at||'').slice(0,10) + '</p></div>'
-  ).join('');
-}
-
-// ── 내 정보 / 로그인 ────────────────────────────────────────
-async function loadSystem() {
-  if (!SLUG && !me) return;
-  if (!token || !me) {
-    document.getElementById('login-form').style.display = 'block';
-    document.getElementById('my-info').style.display = 'none';
-  } else {
-    document.getElementById('login-form').style.display = 'none';
-    document.getElementById('my-info').style.display = 'block';
-    document.getElementById('my-card').innerHTML =
-      '<h3>' + me.name + ' ' + zenBadge(me.level) + '</h3>' +
-      '<p style=\"margin-top:6px\">' + (me.total_distance_km||0).toFixed(0) + 'km · ' + (me.ride_count||0) + '회 참가</p>' +
-      '<p style=\"font-size:11px;color:#8b949e;margin-top:4px\">역할: ' + me.role + '</p>';
-    const month = new Date().toISOString().slice(0,7);
-    const fin = await slugApi('/finance/summary?month=' + month);
-    if (fin.data)
-      document.getElementById('finance-summary').innerHTML =
-        '<div class=\"card\"><p>총 지출: ' + (fin.data.total_expense||0).toLocaleString() + '원</p>' +
-        '<p>인당 분담: ' + Math.round(fin.data.per_member||0).toLocaleString() + '원</p>' +
-        '<p>회원 수: ' + (fin.data.member_count||0) + '명</p></div>';
-  }
-  updateHeader();
-}
-
-async function doLogin() {
-  const name = document.getElementById('login-name').value.trim();
-  if (!name) { alert('이름을 입력하세요'); return; }
-  const phone = document.getElementById('login-phone').value.trim();
-  const res = await api('/api/auth/login', {method:'POST', body: JSON.stringify({name, phone, club_slug: SLUG})});
-  if (res.ok) {
-    token = res.data.token; me = res.data.member;
-    localStorage.setItem('bc_token', token);
-    localStorage.setItem('bc_me', JSON.stringify(me));
-    loadSystem();
-  } else alert(res.error || '로그인 실패');
-}
-
-function doLogout() {
-  token = null; me = null;
-  localStorage.removeItem('bc_token'); localStorage.removeItem('bc_me');
-  updateHeader(); loadSystem();
-}
-
-// ── 유틸 ─────────────────────────────────────────────────────
-function escHtml(s) {
-  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-function timeAgo(iso) {
-  if (!iso) return '';
-  const diff = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(diff/60000);
-  if (m < 1) return '방금';
-  if (m < 60) return m + '분 전';
-  const h = Math.floor(m/60);
-  if (h < 24) return h + '시간 전';
-  return Math.floor(h/24) + '일 전';
-}
-
-// ── 초기화 ──────────────────────────────────────────────────
-updateHeader();
-if (!SLUG) {
-  showSlugOverlay();
-} else {
-  loadHome();
-  loadSystem();
-}
-</script>
-</body>
-</html>"))
-
-;; 메인 페이지 서빙
+;; ── 메인 GET 라우트 ───────────────────────────────────────────
 (server-get "/"
   (fn [$req]
-    (server-html (render-page))))
+    (let [$q     (get $req "query")
+          $slug  (get $q "slug")
+          $token (get $q "token")
+          $tab   (or (get $q "tab") "home")
+          $msg   (get $q "msg")]
+      (if (nil-or-empty? $slug)
+        (server-html (render-club-select ""))
+        (let [$club (get-club-by-slug $slug)]
+          (if (nil? $club)
+            (server-html (render-club-select (str "동호회를 찾을 수 없습니다: " $slug)))
+            (let [$uid (if (nil-or-empty? $token) nil
+                         (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active' AND deleted_at IS NULL" [$token])]
+                           (if (empty? $r) nil (get (first $r) "id"))))
+                  $club-name (get $club "name")
+                  $user-name (if (nil-or-empty? $uid) nil
+                               (let [$r (db-query DB "SELECT name FROM members WHERE id=?" [$uid])]
+                                 (if (empty? $r) nil (get (first $r) "name"))))
+                  $content (cond
+                    (= $tab "home")    (render-home $slug $club $uid $token)
+                    (= $tab "rides")   (render-rides $slug $club $uid $token $msg)
+                    (= $tab "feed")    (render-feed $slug $club $uid $token $msg)
+                    (= $tab "archive") (render-archive $slug $club $uid $token)
+                    (= $tab "more")    (render-more $slug $club $uid $token $msg)
+                    true               (render-home $slug $club $uid $token))]
+              (server-html (render-layout $slug $token $tab $club-name $user-name $content)))))))))
+
+;; ── POST 액션들 ──────────────────────────────────────────────
+
+(server-post "/action/login"
+  (fn [$req]
+    (let [$body  (json-parse (server-req-body $req))
+          $slug  (get $body "slug")
+          $name  (get $body "name")
+          $phone (get $body "phone")]
+      (if (or (nil-or-empty? $slug) (nil-or-empty? $name))
+        (redirect-to (str "/?slug=" $slug "&tab=more&msg=이름을+입력하세요"))
+        (let [$club (get-club-by-slug $slug)]
+          (if (nil? $club)
+            (redirect-to "/")
+            (let [$rows (db-query DB "SELECT * FROM members WHERE club_id=? AND name=? AND status='active' AND deleted_at IS NULL"
+                                  [(get $club "id") $name])
+                  $member (first $rows)]
+              (if (nil? $member)
+                (redirect-to (str "/?slug=" $slug "&tab=more&msg=등록된+회원이+아닙니다"))
+                (let [$token (gen-token)]
+                  (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
+                  (redirect-to (bc-url $slug "home" $token "")))))))))))
+
+(server-post "/action/logout"
+  (fn [$req]
+    (let [$body (json-parse (server-req-body $req))
+          $slug (get $body "slug")]
+      (redirect-to (str "/?slug=" (or $slug ""))))))
+
+(server-post "/action/join-request"
+  (fn [$req]
+    (let [$body  (json-parse (server-req-body $req))
+          $slug  (get $body "slug")
+          $name  (get $body "name")
+          $club  (get-club-by-slug $slug)]
+      (if (or (nil? $club) (nil-or-empty? $name))
+        (redirect-to (str "/join-form?slug=" $slug "&msg=이름을+입력하세요"))
+        (let [$club-id (get $club "id")
+              $exist-m (db-query DB "SELECT id FROM members WHERE club_id=? AND name=? AND status='active' AND deleted_at IS NULL" [$club-id $name])
+              $exist-r (db-query DB "SELECT id FROM join_requests WHERE club_id=? AND name=? AND status='pending'" [$club-id $name])]
+          (cond
+            (not (empty? $exist-m))
+            (redirect-to (str "/join-form?slug=" $slug "&msg=이미+가입된+회원입니다"))
+            (not (empty? $exist-r))
+            (redirect-to (str "/join-form?slug=" $slug "&msg=이미+신청중입니다"))
+            true
+            (do
+              (db-exec DB "INSERT INTO join_requests (id,club_id,name,phone,email,blood_type,bike_model,message,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+                       [(str "jr-" (now-ms)) $club-id $name
+                        (get $body "phone") (get $body "email") (get $body "blood_type")
+                        (get $body "bike_model") (get $body "message") "pending" (now-iso)])
+              (redirect-to (str "/?slug=" $slug "&tab=more&msg=가입+신청+완료!+회장+승인+후+로그인+가능합니다")))))))))
+
+(server-post "/action/approve-join"
+  (fn [$req]
+    (let [$body   (json-parse (server-req-body $req))
+          $slug   (get $body "slug")
+          $token  (get $body "token")
+          $req-id (get $body "req_id")
+          $uid    (if (nil-or-empty? $token) nil
+                    (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
+                      (if (empty? $r) nil (get (first $r) "id"))))]
+      (if (or (nil-or-empty? $uid) (not (admin? $uid)))
+        (redirect-to (bc-url $slug "more" $token ""))
+        (let [$club   (get-club-by-slug $slug)
+              $jr-row (db-query DB "SELECT * FROM join_requests WHERE id=? AND status='pending'" [$req-id])]
+          (if (empty? $jr-row)
+            (redirect-to (bc-url $slug "more" $token ""))
+            (let [$jr    (first $jr-row)
+                  $m-id  (str "m-" (now-ms))
+                  $m-tok (gen-token)]
+              (db-exec DB "INSERT INTO members (id,club_id,name,phone,email,blood_type,bike_model,role,zen_points,level,total_distance_km,ride_count,join_date,status,token,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                       [$m-id (get $club "id") (get $jr "name") (get $jr "phone") (get $jr "email")
+                        (get $jr "blood_type") (get $jr "bike_model") "member" 0 "ZEN-1" 0 0 (now-iso) "active" $m-tok (now-iso)])
+              (db-exec DB "UPDATE join_requests SET status='approved', reviewed_by=?, reviewed_at=? WHERE id=?" [$uid (now-iso) $req-id])
+              (redirect-to (bc-url $slug "more" $token "&msg=승인+완료")))))))))
+
+(server-post "/action/reject-join"
+  (fn [$req]
+    (let [$body   (json-parse (server-req-body $req))
+          $slug   (get $body "slug")
+          $token  (get $body "token")
+          $req-id (get $body "req_id")
+          $uid    (if (nil-or-empty? $token) nil
+                    (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
+                      (if (empty? $r) nil (get (first $r) "id"))))]
+      (if (or (nil-or-empty? $uid) (not (admin? $uid)))
+        (redirect-to (bc-url $slug "more" $token ""))
+        (do
+          (db-exec DB "UPDATE join_requests SET status='rejected', reviewed_by=?, reviewed_at=? WHERE id=?" [$uid (now-iso) $req-id])
+          (redirect-to (bc-url $slug "more" $token "&msg=거절+처리됨")))))))
+
+(server-post "/action/join-ride"
+  (fn [$req]
+    (let [$body    (json-parse (server-req-body $req))
+          $slug    (get $body "slug")
+          $token   (get $body "token")
+          $ride-id (get $body "ride_id")
+          $uid     (if (nil-or-empty? $token) nil
+                     (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
+                       (if (empty? $r) nil (get (first $r) "id"))))]
+      (if (nil-or-empty? $uid)
+        (redirect-to (bc-url $slug "rides" "" ""))
+        (let [$club    (get-club-by-slug $slug)
+              $ride    (first (db-query DB "SELECT * FROM rides WHERE id=? AND deleted_at IS NULL" [$ride-id]))
+              $cnt     (count (db-query DB "SELECT id FROM ride_participants WHERE ride_id=? AND status='confirmed' AND deleted_at IS NULL" [$ride-id]))
+              $status  (if (< $cnt (or (get $ride "capacity") 20)) "confirmed" "waitlist")
+              $mname   (let [$r (db-query DB "SELECT name FROM members WHERE id=?" [$uid])]
+                         (if (empty? $r) "" (get (first $r) "name")))]
+          (db-exec DB "INSERT INTO ride_participants (id,club_id,ride_id,member_id,member_name,status,joined_at) VALUES (?,?,?,?,?,?,?)"
+                   [(str "rp-" (now-ms)) (get $club "id") $ride-id $uid $mname $status (now-iso)])
+          (redirect-to (bc-url $slug "rides" $token (str "&msg=" (if (= $status "confirmed") "참가+확정!" "대기열+등록")))))))))
+
+(server-post "/action/like"
+  (fn [$req]
+    (let [$body    (json-parse (server-req-body $req))
+          $slug    (get $body "slug")
+          $token   (get $body "token")
+          $post-id (get $body "post_id")
+          $uid     (if (nil-or-empty? $token) nil
+                     (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
+                       (if (empty? $r) nil (get (first $r) "id"))))]
+      (if (nil-or-empty? $uid)
+        (redirect-to (bc-url $slug "feed" "" ""))
+        (let [$exist (db-query DB "SELECT id FROM feed_likes WHERE post_id=? AND member_id=?" [$post-id $uid])]
+          (if (not (empty? $exist))
+            (do
+              (db-exec DB "DELETE FROM feed_likes WHERE post_id=? AND member_id=?" [$post-id $uid])
+              (db-exec DB "UPDATE feed_posts SET likes_count=MAX(0,likes_count-1) WHERE id=?" [$post-id]))
+            (do
+              (db-exec DB "INSERT INTO feed_likes (id,post_id,member_id,created_at) VALUES (?,?,?,?)"
+                       [(str "fl-" (now-ms)) $post-id $uid (now-iso)])
+              (db-exec DB "UPDATE feed_posts SET likes_count=likes_count+1 WHERE id=?" [$post-id])))
+          (redirect-to (bc-url $slug "feed" $token "")))))))

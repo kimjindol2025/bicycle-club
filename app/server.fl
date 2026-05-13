@@ -8,6 +8,7 @@
 (load "./app/courses.fl")
 (load "./app/lounge.fl")
 (load "./app/archive.fl")
+(load "./app/join.fl")
 (load "./app/sns.fl")
 (load "./app/render.fl")
 

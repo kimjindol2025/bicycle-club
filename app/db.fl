@@ -191,6 +191,22 @@
     deleted_at  TEXT
   )" [])
 
+  ;; ── 가입 신청 ─────────────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS join_requests (
+    id          TEXT PRIMARY KEY,
+    club_id     TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    phone       TEXT,
+    email       TEXT,
+    blood_type  TEXT,
+    bike_model  TEXT,
+    message     TEXT,
+    status      TEXT DEFAULT 'pending',  -- pending/approved/rejected
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    created_at  TEXT NOT NULL
+  )" [])
+
   ;; ── SNS 피드 ──────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS feed_posts (
     id          TEXT PRIMARY KEY,
@@ -251,6 +267,7 @@
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_dues_club_month ON dues_payments(club_id, year_month)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_attend_ride ON attendance_checks(ride_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_posts_club ON posts(club_id)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_join_req_club ON join_requests(club_id, status)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_feed_club ON feed_posts(club_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_feed_likes ON feed_likes(post_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_contest_club ON contests(club_id)" []) (catch $e nil))
