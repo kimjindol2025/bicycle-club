@@ -425,7 +425,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
       (if (or (nil-or-empty? $uid) (not (admin? $uid)))
         (redirect-to (bc-url $slug "more" $token ""))
         (let [$club   (get-club-by-slug $slug)
-              $jr-row (db-query DB "SELECT * FROM join_requests WHERE id=? AND status='pending'" [$req-id])]
+              $jr-row (db-query DB "SELECT * FROM join_requests WHERE id=? AND club_id=? AND status='pending'" [$req-id (get $club "id")])]
           (if (empty? $jr-row)
             (redirect-to (bc-url $slug "more" $token ""))
             (let [$jr    (first $jr-row)
@@ -434,7 +434,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
               (db-exec DB "INSERT INTO members (id,club_id,name,phone,email,blood_type,bike_model,role,zen_points,level,total_distance_km,ride_count,join_date,status,token,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
                        [$m-id (get $club "id") (get $jr "name") (get $jr "phone") (get $jr "email")
                         (get $jr "blood_type") (get $jr "bike_model") "member" 0 "ZEN-1" 0 0 (now-iso) "active" $m-tok (now-iso)])
-              (db-exec DB "UPDATE join_requests SET status='approved', reviewed_by=?, reviewed_at=? WHERE id=?" [$uid (now-iso) $req-id])
+              (db-exec DB "UPDATE join_requests SET status='approved', reviewed_by=?, reviewed_at=? WHERE id=? AND club_id=?" [$uid (now-iso) $req-id (get $club "id")])
               (redirect-to (bc-url $slug "more" $token "&msg=승인+완료")))))))))
 
 (server-post "/action/reject-join"
@@ -446,9 +446,10 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
           $uid    (token->uid $token)]
       (if (or (nil-or-empty? $uid) (not (admin? $uid)))
         (redirect-to (bc-url $slug "more" $token ""))
-        (do
-          (db-exec DB "UPDATE join_requests SET status='rejected', reviewed_by=?, reviewed_at=? WHERE id=?" [$uid (now-iso) $req-id])
+        (let [$club (get-club-by-slug $slug)]
+          (db-exec DB "UPDATE join_requests SET status='rejected', reviewed_by=?, reviewed_at=? WHERE id=? AND club_id=?" [$uid (now-iso) $req-id (get $club "id")])
           (redirect-to (bc-url $slug "more" $token "&msg=거절+처리됨")))))))
+
 
 (server-post "/action/join-ride"
   (fn [$req]
@@ -460,7 +461,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
       (if (nil-or-empty? $uid)
         (redirect-to (bc-url $slug "rides" "" ""))
         (let [$club    (get-club-by-slug $slug)
-              $ride    (first (db-query DB "SELECT * FROM rides WHERE id=? AND deleted_at IS NULL" [$ride-id]))
+              $ride    (first (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$ride-id (get $club "id")]))
               $cnt     (count (db-query DB "SELECT id FROM ride_participants WHERE ride_id=? AND status='confirmed' AND deleted_at IS NULL" [$ride-id]))
               $status  (if (< $cnt (or (get $ride "capacity") 20)) "confirmed" "waitlist")
               $mname   (let [$r (db-query DB "SELECT name FROM members WHERE id=?" [$uid])]

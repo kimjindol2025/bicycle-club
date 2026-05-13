@@ -53,6 +53,9 @@
                 $note      (get $body "note")]
             (if (nil-or-empty? $member-id)
               (res-err "member_id 필수")
+              (let [$m-check (db-query DB "SELECT id FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$member-id $club-id])]
+              (if (empty? $m-check)
+                (res-err "해당 클럽의 회원이 아닙니다")
               (let [$new {"id"         (str "dues-" (now-ms))
                           "club_id"    $club-id
                           "member_id"  $member-id
@@ -65,7 +68,7 @@
                 (db-exec DB "INSERT INTO dues_payments (id,club_id,member_id,pay_month,amount,status,paid_at,note,created_at) VALUES (?,?,?,?,?,?,?,?,?)"
                [(get $new "id") (get $new "club_id") (get $new "member_id") (get $new "pay_month")
                 (get $new "amount") (get $new "status") (get $new "paid_at") (get $new "note") (get $new "created_at")])
-                (res-ok $new)))))))))
+                (res-ok $new)))))))))))
 
 ;; ── 지출 내역 조회 ────────────────────────────────────────────────
 (server-get "/api/:slug/expenses"

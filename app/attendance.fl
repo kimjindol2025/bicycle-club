@@ -85,16 +85,10 @@
                 $member-id (get $body "member_id")]
             (if (nil-or-empty? $member-id)
               (res-err "member_id 필수")
-              (let [$new {"id"           (str "att-" (now-ms))
-                          "club_id"      $club-id
-                          "ride_id"      $ride-id
-                          "member_id"    $member-id
-                          "lat"          nil
-                          "lng"          nil
-                          "distance_m"   nil
-                          "auto_checked" 0
-                          "checked_at"   (now-iso)}]
-                (db-exec DB "INSERT INTO attendance_checks (id,club_id,ride_id,member_id,lat,lng,distance_m,auto_checked,checked_at) VALUES (?,?,?,?,?,?,?,?,?)"
-               [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
-                (get $new "lat") (get $new "lng") (get $new "distance_m") (get $new "auto_checked") (get $new "checked_at")])
-                (res-ok {"manual" true "member_id" $member-id})))))))))
+              (let [$m-check (db-query DB "SELECT id FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$member-id $club-id])]
+                (if (empty? $m-check)
+                  (res-err "해당 클럽의 회원이 아닙니다")
+                  (do
+                    (db-exec DB "INSERT INTO attendance_checks (id,club_id,ride_id,member_id,lat,lng,distance_m,auto_checked,checked_at) VALUES (?,?,?,?,?,?,?,?,?)"
+                             [(str "att-" (now-ms)) $club-id $ride-id $member-id nil nil nil 0 (now-iso)])
+                    (res-ok {"manual" true "member_id" $member-id})))))))))))

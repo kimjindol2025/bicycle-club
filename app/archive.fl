@@ -2,16 +2,18 @@
 (server-get "/api/:slug/archive/logs"
   (fn [$req]
     (let [$slug    (get (get $req "params") "slug")
+          $uid     (get-uid $req)
           $ride-id (get (get $req "query") "ride_id")
           $club    (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$club-id (get $club "id")
-              $sql     (if (nil-or-empty? $ride-id)
-                         "SELECT * FROM activity_logs WHERE club_id=? ORDER BY logged_at DESC LIMIT 200"
-                         "SELECT * FROM activity_logs WHERE club_id=? AND ride_id=? ORDER BY logged_at ASC")
-              $params  (if (nil-or-empty? $ride-id) [$club-id] [$club-id $ride-id])
-              $rows    (db-query DB $sql $params)]
-          (res-ok $rows))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $sql     (if (nil-or-empty? $ride-id)
+                           "SELECT * FROM activity_logs WHERE club_id=? ORDER BY logged_at DESC LIMIT 200"
+                           "SELECT * FROM activity_logs WHERE club_id=? AND ride_id=? ORDER BY logged_at ASC")
+                $params  (if (nil-or-empty? $ride-id) [$club-id] [$club-id $ride-id])
+                $rows    (db-query DB $sql $params)]
+            (res-ok $rows)))))))
 
 ;; ── 활동 로그 기록 (Append-only, 삭제/수정 금지) ─────────────────
 (server-post "/api/:slug/archive/logs"
@@ -42,16 +44,18 @@
 (server-get "/api/:slug/photos"
   (fn [$req]
     (let [$slug    (get (get $req "params") "slug")
+          $uid     (get-uid $req)
           $ride-id (get (get $req "query") "ride_id")
           $club    (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$club-id (get $club "id")
-              $sql     (if (nil-or-empty? $ride-id)
-                         "SELECT * FROM photos WHERE club_id=? AND deleted_at IS NULL ORDER BY created_at DESC"
-                         "SELECT * FROM photos WHERE club_id=? AND ride_id=? AND deleted_at IS NULL ORDER BY created_at DESC")
-              $params  (if (nil-or-empty? $ride-id) [$club-id] [$club-id $ride-id])
-              $rows    (db-query DB $sql $params)]
-          (res-ok $rows))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $sql     (if (nil-or-empty? $ride-id)
+                           "SELECT * FROM photos WHERE club_id=? AND deleted_at IS NULL ORDER BY created_at DESC"
+                           "SELECT * FROM photos WHERE club_id=? AND ride_id=? AND deleted_at IS NULL ORDER BY created_at DESC")
+                $params  (if (nil-or-empty? $ride-id) [$club-id] [$club-id $ride-id])
+                $rows    (db-query DB $sql $params)]
+            (res-ok $rows)))))))
 
 ;; ── 사진 업로드 ──────────────────────────────────────────────────
 (server-post "/api/:slug/photos"

@@ -2,27 +2,31 @@
 (server-get "/api/:slug/rides"
   (fn [$req]
     (let [$slug   (get (get $req "params") "slug")
+          $uid    (get-uid $req)
           $club   (get-club-by-slug $slug)
           $status (get (get $req "query") "status")]
       (if (nil? $club) (res-404)
-        (let [$club-id (get $club "id")
-              $sql     (if (nil-or-empty? $status)
-                         "SELECT * FROM rides WHERE club_id=? AND deleted_at IS NULL ORDER BY scheduled_at ASC"
-                         "SELECT * FROM rides WHERE club_id=? AND status=? AND deleted_at IS NULL ORDER BY scheduled_at ASC")
-              $params  (if (nil-or-empty? $status) [$club-id] [$club-id $status])
-              $rows    (db-query DB $sql $params)]
-          (res-ok $rows))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $sql     (if (nil-or-empty? $status)
+                           "SELECT * FROM rides WHERE club_id=? AND deleted_at IS NULL ORDER BY scheduled_at ASC"
+                           "SELECT * FROM rides WHERE club_id=? AND status=? AND deleted_at IS NULL ORDER BY scheduled_at ASC")
+                $params  (if (nil-or-empty? $status) [$club-id] [$club-id $status])
+                $rows    (db-query DB $sql $params)]
+            (res-ok $rows)))))))
 
 ;; ── 라이딩 상세 ──────────────────────────────────────────────────
 (server-get "/api/:slug/rides/:id"
   (fn [$req]
     (let [$params (get $req "params")
           $slug   (get $params "slug")
+          $uid    (get-uid $req)
           $id     (get $params "id")
           $club   (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
-          (if (empty? $rows) (res-404) (res-ok (first $rows))))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+            (if (empty? $rows) (res-404) (res-ok (first $rows)))))))))
 
 ;; ── 라이딩 등록 ──────────────────────────────────────────────────
 (server-post "/api/:slug/rides"
@@ -167,10 +171,12 @@
     (let [$params  (get $req "params")
           $slug    (get $params "slug")
           $ride-id (get $params "id")
+          $uid     (get-uid $req)
           $club    (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$rows (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND club_id=? AND deleted_at IS NULL ORDER BY joined_at ASC" [$ride-id (get $club "id")])]
-          (res-ok $rows))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND club_id=? AND deleted_at IS NULL ORDER BY joined_at ASC" [$ride-id (get $club "id")])]
+            (res-ok $rows)))))))
 
 ;; ── 라이딩 완료 처리 ─────────────────────────────────────────────
 (server-post "/api/:slug/rides/:id/complete"

@@ -107,7 +107,14 @@
                 (server-status 401 {"ok" false "error" "등록된 회원이 아닙니다"})
                 (let [$token (gen-token)]
                   (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
-                  (res-ok {"token" $token "member" (assoc $member "token" $token) "club" $club}))))))))))
+                  (res-ok {"token"  $token
+                           "member" {"id"    (get $member "id")
+                                     "name"  (get $member "name")
+                                     "role"  (get $member "role")
+                                     "level" (get $member "level")}
+                           "club"   {"id"   (get $club "id")
+                                     "name" (get $club "name")
+                                     "slug" (get $club "slug")}}))))))))))
 
 ;; ── 내 정보 ──────────────────────────────────────────────────────
 (server-get "/api/auth/me"

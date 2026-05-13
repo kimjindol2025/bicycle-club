@@ -2,22 +2,26 @@
 (server-get "/api/:slug/contests"
   (fn [$req]
     (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
           $club (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$rows (db-query DB "SELECT * FROM contests WHERE club_id=? AND deleted_at IS NULL ORDER BY start_date DESC"
-                              [(get $club "id")])]
-          (res-ok $rows))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM contests WHERE club_id=? AND deleted_at IS NULL ORDER BY start_date DESC"
+                                [(get $club "id")])]
+            (res-ok $rows)))))))
 
 ;; ── 대회 상세 + 카테고리 + 순위 ──────────────────────────────
 (server-get "/api/:slug/contests/:id"
   (fn [$req]
     (let [$slug       (get (get $req "params") "slug")
           $contest-id (get (get $req "params") "id")
+          $uid        (get-uid $req)
           $club       (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$rows (db-query DB "SELECT * FROM contests WHERE id=? AND club_id=? AND deleted_at IS NULL"
-                              [$contest-id (get $club "id")])]
-          (if (empty? $rows) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM contests WHERE id=? AND club_id=? AND deleted_at IS NULL"
+                                [$contest-id (get $club "id")])]
+            (if (empty? $rows) (res-404)
             (let [$contest    (first $rows)
                   $categories (db-query DB "SELECT * FROM contest_categories WHERE contest_id=?" [$contest-id])
                   $rankings   (map
@@ -30,7 +34,7 @@
                                                     [$contest-id $cat-id])]
                                     {"category" $cat "records" $records}))
                                 $categories)]
-              (res-ok (assoc (assoc $contest "categories" $categories) "rankings" $rankings)))))))))
+              (res-ok (assoc (assoc $contest "categories" $categories) "rankings" $rankings))))))))))
 
 ;; ── 대회 생성 (admin) ─────────────────────────────────────────
 (server-post "/api/:slug/contests"
@@ -80,7 +84,7 @@
                 $body    (json-parse (server-req-body $req))
                 $cat-id  (get $body "category_id")
                 $value   (get $body "value")
-                $target  (or (get $body "member_id") $uid)]
+                $target  (if (admin? $uid) (or (get $body "member_id") $uid) $uid)]
             (if (or (nil-or-empty? $cat-id) (nil? $value))
               (res-err "category_id, value 필수")
               (let [$m-rows (db-query DB "SELECT name FROM members WHERE id=?" [$target])
