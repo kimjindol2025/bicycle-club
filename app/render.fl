@@ -39,6 +39,12 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
 .feed-photo{width:100%;max-height:280px;object-fit:cover}
 .rank1{color:#ffd700}.rank2{color:#c0c0c0}.rank3{color:#cd7f32}")
 
+;; ── 인증 헬퍼 ───────────────────────────────────────────────
+(defn token->uid [$token]
+  (if (nil-or-empty? $token) nil
+    (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active' AND deleted_at IS NULL" [$token])]
+      (if (empty? $r) nil (get (first $r) "id")))))
+
 ;; ── URL / 리다이렉트 헬퍼 ─────────────────────────────────────
 (defn bc-url [$slug $tab $token $extra]
   (str "/?slug=" (or $slug "") "&tab=" (or $tab "home")
@@ -343,9 +349,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
         (let [$club (get-club-by-slug $slug)]
           (if (nil? $club)
             (server-html (render-club-select (str "동호회를 찾을 수 없습니다: " $slug)))
-            (let [$uid (if (nil-or-empty? $token) nil
-                         (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active' AND deleted_at IS NULL" [$token])]
-                           (if (empty? $r) nil (get (first $r) "id"))))
+            (let [$uid (token->uid $token)
                   $club-name (get $club "name")
                   $user-name (if (nil-or-empty? $uid) nil
                                (let [$r (db-query DB "SELECT name FROM members WHERE id=?" [$uid])]
@@ -417,9 +421,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
           $slug   (get $body "slug")
           $token  (get $body "token")
           $req-id (get $body "req_id")
-          $uid    (if (nil-or-empty? $token) nil
-                    (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
-                      (if (empty? $r) nil (get (first $r) "id"))))]
+          $uid    (token->uid $token)]
       (if (or (nil-or-empty? $uid) (not (admin? $uid)))
         (redirect-to (bc-url $slug "more" $token ""))
         (let [$club   (get-club-by-slug $slug)
@@ -441,9 +443,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
           $slug   (get $body "slug")
           $token  (get $body "token")
           $req-id (get $body "req_id")
-          $uid    (if (nil-or-empty? $token) nil
-                    (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
-                      (if (empty? $r) nil (get (first $r) "id"))))]
+          $uid    (token->uid $token)]
       (if (or (nil-or-empty? $uid) (not (admin? $uid)))
         (redirect-to (bc-url $slug "more" $token ""))
         (do
@@ -456,9 +456,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
           $slug    (get $body "slug")
           $token   (get $body "token")
           $ride-id (get $body "ride_id")
-          $uid     (if (nil-or-empty? $token) nil
-                     (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
-                       (if (empty? $r) nil (get (first $r) "id"))))]
+          $uid     (token->uid $token)]
       (if (nil-or-empty? $uid)
         (redirect-to (bc-url $slug "rides" "" ""))
         (let [$club    (get-club-by-slug $slug)
@@ -477,9 +475,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
           $slug    (get $body "slug")
           $token   (get $body "token")
           $post-id (get $body "post_id")
-          $uid     (if (nil-or-empty? $token) nil
-                     (let [$r (db-query DB "SELECT id FROM members WHERE token=? AND status='active'" [$token])]
-                       (if (empty? $r) nil (get (first $r) "id"))))]
+          $uid     (token->uid $token)]
       (if (nil-or-empty? $uid)
         (redirect-to (bc-url $slug "feed" "" ""))
         (let [$exist (db-query DB "SELECT id FROM feed_likes WHERE post_id=? AND member_id=?" [$post-id $uid])]
