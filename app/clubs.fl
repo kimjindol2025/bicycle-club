@@ -88,44 +88,40 @@
             (db-exec DB "UPDATE clubs SET deleted_at=?, status='suspended' WHERE id=?" [(now-iso) (get $club "id")])
             (res-ok {"deleted" true})))))))
 
-;; ── 클럽 통계 (/api/:slug/stats 별칭) ───────────────────────────────
+;; 클럽 기본 통계 헬퍼
+(defn get-club-stats [$club-id]
+  (let [$members    (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
+        $rides      (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
+        $this-month (str-slice (now-iso) 0 7)
+        $paid       (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND pay_month=? AND status='paid'" [$club-id $this-month]))
+        $unpaid     (- $members $paid)]
+    {"club_id"      $club-id
+     "member_count" $members
+     "ride_count"   $rides
+     "this_month"   $this-month
+     "dues_paid"    $paid
+     "dues_unpaid"  (if (< $unpaid 0) 0 $unpaid)}))
+
+;; ── 클럽 통계 (회원 접근) ────────────────────────────────────────────
 (server-get "/api/:slug/stats"
   (fn [$req]
-    (let [$slug    (get (get $req "params") "slug")
-          $uid     (get-uid $req)
-          $club    (get-club-by-slug $slug)]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
         (if (nil-or-empty? $uid) (res-401)
-          (let [$club-id (get $club "id")
-                $members    (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
-                $rides      (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
-                $this-month (str-slice (now-iso) 0 7)
-                $paid       (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $this-month]))]
-            (res-ok {"club_id"      $club-id
-                     "member_count" $members
-                     "ride_count"   $rides
-                     "dues_paid"    $paid})))))))
+          (res-ok (get-club-stats (get $club "id"))))))))
 
 ;; ── 클럽 통계 (슈퍼어드민 대시보드) ─────────────────────────────────
 (server-get "/api/clubs/:slug/stats"
   (fn [$req]
-    (let [$slug    (get (get $req "params") "slug")
-          $uid     (get-uid $req)
+    (let [$slug     (get (get $req "params") "slug")
+          $uid      (get-uid $req)
           $is-super (superadmin? $req)
-          $club    (get-club-by-slug $slug)]
+          $club     (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
         (let [$club-id  (get $club "id")
               $is-admin (and (not (nil-or-empty? $uid)) (admin? $uid) (= (get-club-id $uid) $club-id))]
           (if (and (not $is-super) (not $is-admin)) (res-403)
-            (let [$members    (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
-                  $rides      (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
-                  $this-month (str-slice (now-iso) 0 7)
-                  $paid       (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $this-month]))
-                  $unpaid     (- $members $paid)]
-              (res-ok {"club_id"      $club-id
-                       "member_count" $members
-                       "ride_count"   $rides
-                       "this_month"   $this-month
-                       "dues_paid"    $paid
-                       "dues_unpaid"  (if (< $unpaid 0) 0 $unpaid)}))))))))
+            (res-ok (get-club-stats $club-id))))))))
 
