@@ -2,29 +2,33 @@
 (server-get "/api/:slug/posts"
   (fn [$req]
     (let [$slug     (get (get $req "params") "slug")
+          $uid      (get-uid $req)
           $category (get (get $req "query") "category")
           $club     (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$club-id (get $club "id")
-              $sql     (if (nil-or-empty? $category)
-                         "SELECT * FROM posts WHERE club_id=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC"
-                         "SELECT * FROM posts WHERE club_id=? AND category=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC")
-              $params  (if (nil-or-empty? $category) [$club-id] [$club-id $category])
-              $rows    (db-query DB $sql $params)]
-          (res-ok $rows))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $sql     (if (nil-or-empty? $category)
+                           "SELECT * FROM posts WHERE club_id=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC"
+                           "SELECT * FROM posts WHERE club_id=? AND category=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC")
+                $params  (if (nil-or-empty? $category) [$club-id] [$club-id $category])
+                $rows    (db-query DB $sql $params)]
+            (res-ok $rows)))))))
 
 ;; ── 게시글 상세 ──────────────────────────────────────────────────
 (server-get "/api/:slug/posts/:id"
   (fn [$req]
     (let [$params (get $req "params")
           $slug   (get $params "slug")
+          $uid    (get-uid $req)
           $id     (get $params "id")
           $club   (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (let [$rows     (db-query DB "SELECT * FROM posts WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])
-              $comments (db-query DB "SELECT * FROM comments WHERE post_id=? AND deleted_at IS NULL ORDER BY created_at ASC" [$id])]
-          (if (empty? $rows) (res-404)
-            (res-ok {"post" (first $rows) "comments" $comments})))))))
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows     (db-query DB "SELECT * FROM posts WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])
+                $comments (db-query DB "SELECT * FROM comments WHERE post_id=? AND deleted_at IS NULL ORDER BY created_at ASC" [$id])]
+            (if (empty? $rows) (res-404)
+              (res-ok {"post" (first $rows) "comments" $comments}))))))))
 
 ;; ── 게시글 등록 ──────────────────────────────────────────────────
 (server-post "/api/:slug/posts"
