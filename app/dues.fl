@@ -1,23 +1,21 @@
 ;; ── 월회비 현황 ───────────────────────────────────────────────────
 (server-get "/api/:slug/dues"
   (fn [$req]
-    (let [$slug  (get (get $req "params") "slug")
-          $uid   (get-uid $req)
-          $club  (get-club-by-slug $slug)]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
         (if (nil-or-empty? $uid) (res-401)
           (let [$club-id (get $club "id")
                 $month   (or (get (get $req "query") "month") (str-slice (now-iso) 0 7))
-                $members (db-query DB "SELECT id, name FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL ORDER BY name" [$club-id])
-                $paid    (db-query DB "SELECT * FROM dues_payments WHERE club_id=? AND pay_month=?" [$club-id $month])]
-            (let [$paid-ids (map (fn [$p] (get $p "member_id")) $paid)
-                  $result   (map (fn [$m]
-                    (let [$p (first (filter (fn [$dp] (= (get $dp "member_id") (get $m "id"))) $paid))]
-                      (assoc $m
-                             "status"  (if (nil? $p) "unpaid" (get $p "status"))
-                             "amount"  (if (nil? $p) 0 (get $p "amount"))
-                             "paid_at" (if (nil? $p) nil (get $p "paid_at"))))) $members)]
-              (res-ok {"month" $month "members" $result}))))))))
+                $rows    (db-query DB
+                           "SELECT m.id, m.name, COALESCE(d.status,'unpaid') as status, COALESCE(d.amount,0) as amount, d.paid_at
+                            FROM members m
+                            LEFT JOIN dues_payments d ON d.member_id=m.id AND d.club_id=? AND d.pay_month=?
+                            WHERE m.club_id=? AND m.status='active' AND m.deleted_at IS NULL
+                            ORDER BY m.name"
+                           [$club-id $month $club-id])]
+            (res-ok {"month" $month "members" $rows})))))))
 
 ;; ── 미납자 목록 ──────────────────────────────────────────────────
 (server-get "/api/:slug/dues/unpaid"
@@ -29,10 +27,13 @@
         (if (or (nil-or-empty? $uid) (not (treasurer? $uid))) (res-403)
           (let [$club-id (get $club "id")
                 $month   (or (get (get $req "query") "month") (str-slice (now-iso) 0 7))
-                $members (db-query DB "SELECT id, name, phone FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id])
-                $paid    (db-query DB "SELECT member_id FROM dues_payments WHERE club_id=? AND pay_month=? AND status='paid'" [$club-id $month])
-                $paid-ids (map (fn [$p] (get $p "member_id")) $paid)
-                $unpaid  (filter (fn [$m] (not (includes-item $paid-ids (get $m "id")))) $members)]
+                $unpaid  (db-query DB
+                           "SELECT m.id, m.name, m.phone
+                            FROM members m
+                            LEFT JOIN dues_payments d ON d.member_id=m.id AND d.club_id=? AND d.pay_month=? AND d.status='paid'
+                            WHERE m.club_id=? AND m.status='active' AND m.deleted_at IS NULL AND d.id IS NULL
+                            ORDER BY m.name"
+                           [$club-id $month $club-id])]
             (res-ok {"month" $month "unpaid_count" (count $unpaid) "members" $unpaid})))))))
 
 ;; ── 회비 납부 기록 (재무 전용, Append-only) ──────────────────────
