@@ -1,0 +1,72 @@
+(defn nil-or-empty? [$v]
+  (or (= $v nil) (= $v "") (= $v "null") (= $v "undefined")))
+
+(defn res-ok [$data]
+  (server-json {"ok" true "data" $data}))
+
+(defn res-err [$msg]
+  (server-status 400 {"ok" false "error" $msg}))
+
+(defn res-401 []
+  (server-status 401 {"ok" false "error" "인증이 필요합니다"}))
+
+(defn res-403 []
+  (server-status 403 {"ok" false "error" "권한이 없습니다"}))
+
+(defn res-404 []
+  (server-status 404 {"ok" false "error" "찾을 수 없습니다"}))
+
+(defn get-uid [$req]
+  (let [$auth (server_req_header $req "authorization")]
+    (if (nil-or-empty? $auth) nil
+      (let [$token (str-replace $auth "Bearer " "")
+            $rows  (db-query DB "SELECT id FROM members WHERE token=? AND status='active' AND deleted_at IS NULL" [$token])]
+        (if (empty? $rows) nil (get (first $rows) "id"))))))
+
+(defn get-role [$uid]
+  (if (nil-or-empty? $uid) nil
+    (let [$rows (db-query DB "SELECT role FROM members WHERE id=?" [$uid])]
+      (if (empty? $rows) nil (get (first $rows) "role")))))
+
+(defn admin? [$uid]
+  (= (get-role $uid) "admin"))
+
+(defn calc-tier [$distance]
+  (cond
+    (>= $distance 1000) "diamond"
+    (>= $distance 500)  "gold"
+    (>= $distance 200)  "silver"
+    true                "bronze"))
+
+(defn gen-token []
+  (str "tk-" (now_ms) "-" (str-rand 16)))
+
+;; 로그인: POST /api/auth/login
+(server-post "/api/auth/login"
+  (fn [$req]
+    (let [$body (json_parse (server_req_body $req))
+          $name (get $body "name")
+          $phone (get $body "phone")]
+      (if (nil-or-empty? $name)
+        (res-err "name 필수")
+        (let [$rows (db-query DB "SELECT * FROM members WHERE name=? AND status='active' AND deleted_at IS NULL" [$name])
+              $member (first $rows)]
+          (if (nil? $member)
+            (server-status 401 {"ok" false "error" "등록된 회원이 아닙니다"})
+            (let [$token (gen-token)]
+              (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
+              (res-ok {"token" $token "member" (assoc $member "token" $token)}))))))))
+
+;; 내 정보: GET /api/auth/me
+(server-get "/api/auth/me"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$rows (db-query DB "SELECT * FROM members WHERE id=?" [$uid])]
+          (if (empty? $rows) (res-404)
+            (res-ok (first $rows))))))))
+
+;; 헬스체크
+(server-get "/api/health"
+  (fn [$req]
+    (res-ok {"status" "ok" "port" 30320 "app" "bicycle-club"})))

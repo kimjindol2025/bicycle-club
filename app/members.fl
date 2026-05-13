@@ -1,0 +1,95 @@
+;; GET /api/members
+(server-get "/api/members"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$role (get-role $uid)
+              $rows (if (= $role "admin")
+                (db-query DB "SELECT * FROM members WHERE deleted_at IS NULL ORDER BY created_at DESC" [])
+                (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$uid]))]
+          (res-ok $rows))))))
+
+;; GET /api/members/leaderboard
+(server-get "/api/members/leaderboard"
+  (fn [$req]
+    (let [$rows (db-query DB "SELECT id, name, level, total_distance_km, ride_count FROM members WHERE status='active' AND deleted_at IS NULL ORDER BY total_distance_km DESC LIMIT 20" [])]
+      (res-ok $rows))))
+
+;; GET /api/members/:id
+(server-get "/api/members/:id"
+  (fn [$req]
+    (let [$uid  (get-uid $req)
+          $id   (get (get $req "params") "id")]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$rows (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$id])]
+          (if (empty? $rows) (res-404)
+            (res-ok (first $rows))))))))
+
+;; POST /api/members — admin 전용
+(server-post "/api/members"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (if (not (admin? $uid)) (res-403)
+          (let [$body  (json_parse (server_req_body $req))
+                $name  (get $body "name")
+                $phone (get $body "phone")
+                $email (get $body "email")
+                $role  (or (get $body "role") "member")]
+            (if (nil-or-empty? $name)
+              (res-err "name 필수")
+              (let [$new {"id"         (str "m-" (now_ms))
+                          "name"       $name
+                          "phone"      $phone
+                          "email"      $email
+                          "role"       $role
+                          "level"      "bronze"
+                          "total_distance_km" 0
+                          "ride_count" 0
+                          "join_date"  (now_iso)
+                          "status"     "active"
+                          "token"      (gen-token)
+                          "created_at" (now_iso)}]
+                (db-insert DB "members" $new)
+                (res-ok $new)))))))))
+
+;; PUT /api/members/:id — admin or self
+(server-put "/api/members/:id"
+  (fn [$req]
+    (let [$uid (get-uid $req)
+          $id  (get (get $req "params") "id")]
+      (if (nil-or-empty? $uid) (res-401)
+        (if (and (not (admin? $uid)) (not (= $uid $id))) (res-403)
+          (let [$body (json_parse (server_req_body $req))
+                $rows (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$id])]
+            (if (empty? $rows) (res-404)
+              (let [$cur (first $rows)
+                    $name  (or (get $body "name")  (get $cur "name"))
+                    $phone (or (get $body "phone") (get $cur "phone"))
+                    $email (or (get $body "email") (get $cur "email"))]
+                (db-exec DB "UPDATE members SET name=?, phone=?, email=? WHERE id=?" [$name $phone $email $id])
+                (res-ok {"id" $id "name" $name "phone" $phone "email" $email})))))))))
+
+;; DELETE /api/members/:id — admin 전용 (soft delete)
+(server-delete "/api/members/:id"
+  (fn [$req]
+    (let [$uid (get-uid $req)
+          $id  (get (get $req "params") "id")]
+      (if (nil-or-empty? $uid) (res-401)
+        (if (not (admin? $uid)) (res-403)
+          (let [$rows (db-query DB "SELECT id FROM members WHERE id=? AND deleted_at IS NULL" [$id])]
+            (if (empty? $rows) (res-404)
+              (do
+                (db-exec DB "UPDATE members SET deleted_at=?, status='inactive' WHERE id=?" [(now_iso) $id])
+                (res-ok {"deleted" true})))))))))
+
+;; 내부 함수: 라이딩 완료 후 회원 통계 갱신
+(defn update-member-stats [$member-id $distance-km]
+  (let [$rows (db-query DB "SELECT total_distance_km, ride_count FROM members WHERE id=?" [$member-id])
+        $cur  (first $rows)]
+    (when (not (nil? $cur))
+      (let [$new-dist  (+ (or (get $cur "total_distance_km") 0) $distance-km)
+            $new-count (+ (or (get $cur "ride_count") 0) 1)
+            $new-level (calc-tier $new-dist)]
+        (db-exec DB "UPDATE members SET total_distance_km=?, ride_count=?, level=? WHERE id=?"
+                 [$new-dist $new-count $new-level $member-id])))))

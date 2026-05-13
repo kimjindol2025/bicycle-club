@@ -1,0 +1,96 @@
+;; GET /api/courses
+(server-get "/api/courses"
+  (fn [$req]
+    (let [$q          (get $req "query")
+          $difficulty (get $q "difficulty")
+          $type       (get $q "type")]
+      (let [$rows (cond
+                    (and (not (nil-or-empty? $difficulty)) (not (nil-or-empty? $type)))
+                    (db-query DB "SELECT * FROM courses WHERE deleted_at IS NULL AND difficulty=? AND route_type=? ORDER BY created_at DESC" [$difficulty $type])
+                    (not (nil-or-empty? $difficulty))
+                    (db-query DB "SELECT * FROM courses WHERE deleted_at IS NULL AND difficulty=? ORDER BY created_at DESC" [$difficulty])
+                    (not (nil-or-empty? $type))
+                    (db-query DB "SELECT * FROM courses WHERE deleted_at IS NULL AND route_type=? ORDER BY created_at DESC" [$type])
+                    true
+                    (db-query DB "SELECT * FROM courses WHERE deleted_at IS NULL ORDER BY created_at DESC" []))]
+        (res-ok $rows)))))
+
+;; GET /api/courses/:id
+(server-get "/api/courses/:id"
+  (fn [$req]
+    (let [$id   (get (get $req "params") "id")
+          $rows (db-query DB "SELECT * FROM courses WHERE id=? AND deleted_at IS NULL" [$id])]
+      (if (empty? $rows) (res-404) (res-ok (first $rows))))))
+
+;; POST /api/courses
+(server-post "/api/courses"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$body        (json_parse (server_req_body $req))
+              $name        (get $body "name")
+              $start       (get $body "start_point")
+              $distance    (or (get $body "distance_km") 0)
+              $elevation   (or (get $body "elevation_m") 0)
+              $difficulty  (or (get $body "difficulty") "medium")
+              $route-type  (or (get $body "route_type") "road")
+              $notes       (get $body "notes")]
+          (if (nil-or-empty? $name)
+            (res-err "name 필수")
+            (let [$new {"id"          (str "course-" (now_ms))
+                        "name"        $name
+                        "start_point" $start
+                        "distance_km" $distance
+                        "elevation_m" $elevation
+                        "difficulty"  $difficulty
+                        "route_type"  $route-type
+                        "notes"       $notes
+                        "created_at"  (now_iso)}]
+              (db-insert DB "courses" $new)
+              (res-ok $new))))))))
+
+;; PUT /api/courses/:id
+(server-put "/api/courses/:id"
+  (fn [$req]
+    (let [$uid (get-uid $req)
+          $id  (get (get $req "params") "id")]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$rows (db-query DB "SELECT * FROM courses WHERE id=? AND deleted_at IS NULL" [$id])]
+          (if (empty? $rows) (res-404)
+            (let [$cur  (first $rows)
+                  $body (json_parse (server_req_body $req))]
+              (db-exec DB "UPDATE courses SET name=?, start_point=?, distance_km=?, elevation_m=?, difficulty=?, route_type=?, notes=? WHERE id=?"
+                       [(or (get $body "name") (get $cur "name"))
+                        (or (get $body "start_point") (get $cur "start_point"))
+                        (or (get $body "distance_km") (get $cur "distance_km"))
+                        (or (get $body "elevation_m") (get $cur "elevation_m"))
+                        (or (get $body "difficulty") (get $cur "difficulty"))
+                        (or (get $body "route_type") (get $cur "route_type"))
+                        (or (get $body "notes") (get $cur "notes"))
+                        $id])
+              (res-ok {"id" $id "updated" true}))))))))
+
+;; DELETE /api/courses/:id
+(server-delete "/api/courses/:id"
+  (fn [$req]
+    (let [$uid (get-uid $req)
+          $id  (get (get $req "params") "id")]
+      (if (nil-or-empty? $uid) (res-401)
+        (if (not (admin? $uid)) (res-403)
+          (let [$rows (db-query DB "SELECT id FROM courses WHERE id=? AND deleted_at IS NULL" [$id])]
+            (if (empty? $rows) (res-404)
+              (do
+                (db-exec DB "UPDATE courses SET deleted_at=? WHERE id=?" [(now_iso) $id])
+                (res-ok {"deleted" true})))))))))
+
+;; POST /api/courses/:id/gpx — GPX 데이터 저장
+(server-post "/api/courses/:id/gpx"
+  (fn [$req]
+    (let [$uid (get-uid $req)
+          $id  (get (get $req "params") "id")]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$rows (db-query DB "SELECT id FROM courses WHERE id=? AND deleted_at IS NULL" [$id])]
+          (if (empty? $rows) (res-404)
+            (let [$gpx-data (server_req_body $req)]
+              (db-exec DB "UPDATE courses SET gpx_data=? WHERE id=?" [$gpx-data $id])
+              (res-ok {"id" $id "gpx_saved" true}))))))))

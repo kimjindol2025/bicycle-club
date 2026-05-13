@@ -1,0 +1,77 @@
+;; GET /api/finance
+(server-get "/api/finance"
+  (fn [$req]
+    (let [$uid   (get-uid $req)
+          $month (get (get $req "query") "month")
+          $sql   (if (nil-or-empty? $month)
+                   "SELECT * FROM finance_entries WHERE deleted_at IS NULL ORDER BY created_at DESC"
+                   "SELECT * FROM finance_entries WHERE month=? AND deleted_at IS NULL ORDER BY created_at DESC")
+          $params (if (nil-or-empty? $month) [] [$month])
+          $rows   (db-query DB $sql $params)]
+      (res-ok $rows))))
+
+;; POST /api/finance — admin 전용
+(server-post "/api/finance"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (if (not (admin? $uid)) (res-403)
+          (let [$body        (json_parse (server_req_body $req))
+                $type        (get $body "entry_type")
+                $amount      (or (get $body "amount") 0)
+                $desc        (get $body "description")
+                $month       (or (get $body "month") (str-slice (now_iso) 0 7))
+                $member-id   (get $body "member_id")
+                $receipt-url (get $body "receipt_url")]
+            (if (nil-or-empty? $type)
+              (res-err "entry_type 필수 (income|expense)")
+              (let [$new {"id"          (str "fin-" (now_ms))
+                          "entry_type"  $type
+                          "member_id"   $member-id
+                          "amount"      $amount
+                          "description" $desc
+                          "receipt_url" $receipt-url
+                          "month"       $month
+                          "created_at"  (now_iso)}]
+                (db-insert DB "finance_entries" $new)
+                (res-ok $new)))))))))
+
+;; GET /api/finance/summary — 월별 분담금 계산
+(server-get "/api/finance/summary"
+  (fn [$req]
+    (let [$month (or (get (get $req "query") "month") (str-slice (now_iso) 0 7))
+          $expenses (db-query DB "SELECT * FROM finance_entries WHERE entry_type='expense' AND month=? AND deleted_at IS NULL" [$month])
+          $income   (db-query DB "SELECT * FROM finance_entries WHERE entry_type='income' AND month=? AND deleted_at IS NULL" [$month])
+          $members  (db-query DB "SELECT id, name FROM members WHERE status='active' AND deleted_at IS NULL" [])
+          $total-expense (reduce (fn [$acc $e] (+ $acc (or (get $e "amount") 0))) 0 $expenses)
+          $total-income  (reduce (fn [$acc $e] (+ $acc (or (get $e "amount") 0))) 0 $income)
+          $member-count  (count $members)
+          $per-member    (if (= $member-count 0) 0 (/ $total-expense $member-count))]
+      (res-ok {"month"          $month
+               "total_expense"  $total-expense
+               "total_income"   $total-income
+               "balance"        (- $total-income $total-expense)
+               "member_count"   $member-count
+               "per_member"     $per-member
+               "expenses"       $expenses
+               "income"         $income}))))
+
+;; GET /api/finance/export — CSV 내보내기
+(server-get "/api/finance/export"
+  (fn [$req]
+    (let [$uid   (get-uid $req)
+          $month (get (get $req "query") "month")
+          $rows  (if (nil-or-empty? $month)
+                   (db-query DB "SELECT * FROM finance_entries WHERE deleted_at IS NULL ORDER BY created_at DESC" [])
+                   (db-query DB "SELECT * FROM finance_entries WHERE month=? AND deleted_at IS NULL ORDER BY created_at DESC" [$month]))
+          $header "id,entry_type,member_id,amount,description,month,created_at\n"
+          $lines  (map (fn [$r]
+                    (str (get $r "id") ","
+                         (get $r "entry_type") ","
+                         (or (get $r "member_id") "") ","
+                         (or (get $r "amount") 0) ","
+                         (or (get $r "description") "") ","
+                         (get $r "month") ","
+                         (get $r "created_at") "\n")) $rows)
+          $csv    (str $header (join $lines ""))]
+      (server-html $csv))))

@@ -1,0 +1,275 @@
+(define CSS "
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh}
+.app{max-width:480px;margin:0 auto;position:relative;min-height:100vh;padding-bottom:64px}
+header{background:#161b22;border-bottom:1px solid #30363d;padding:12px 16px;display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;font-weight:700;color:#58a6ff}
+.tab-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#161b22;border-top:1px solid #30363d;display:flex;z-index:100}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 4px;cursor:pointer;color:#8b949e;font-size:10px;gap:2px;transition:color .2s}
+.tab-item.active{color:#58a6ff}
+.tab-item svg{width:22px;height:22px}
+.page{padding:16px;display:none}
+.page.active{display:block}
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px;margin-bottom:10px}
+.card h3{font-size:14px;font-weight:600;margin-bottom:4px}
+.card p{font-size:12px;color:#8b949e}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.badge-open{background:#1a4a1a;color:#3fb950}
+.badge-completed{background:#1a2a4a;color:#58a6ff}
+.badge-waitlist{background:#3a2a10;color:#d29922}
+.badge-bronze{background:#2a1a0a;color:#cd7f32}
+.badge-silver{background:#1a2a2a;color:#c0c0c0}
+.badge-gold{background:#2a2a0a;color:#ffd700}
+.badge-diamond{background:#1a1a3a;color:#b9f2ff}
+.btn{padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:600}
+.btn-primary{background:#238636;color:#fff}
+.btn-danger{background:#b91c1c;color:#fff}
+.stat-row{display:flex;gap:10px;margin-bottom:16px}
+.stat-box{flex:1;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;text-align:center}
+.stat-box .num{font-size:22px;font-weight:700;color:#58a6ff}
+.stat-box .label{font-size:11px;color:#8b949e;margin-top:2px}
+input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px 10px;color:#e6edf3;font-size:13px;margin-bottom:8px;outline:none}
+input:focus,textarea:focus{border-color:#58a6ff}
+")
+
+(defn render-page []
+  (str "<!DOCTYPE html>
+<html lang='ko'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>🚴 자전거 동호회</title>
+<style>" CSS "</style>
+</head>
+<body>
+<div class='app'>
+  <header>
+    <svg width='20' height='20' viewBox='0 0 24 24' fill='#58a6ff'><circle cx='5.5' cy='17.5' r='3.5'/><circle cx='18.5' cy='17.5' r='3.5'/><path d='M15 6H9l-3 8h12l-3-8z' fill='none' stroke='#58a6ff' stroke-width='1.5'/></svg>
+    <h1>자전거 동호회</h1>
+    <span id='user-badge' style='margin-left:auto;font-size:12px;color:#8b949e'></span>
+  </header>
+
+  <!-- 대시보드 -->
+  <div class='page active' id='page-home'>
+    <div class='stat-row'>
+      <div class='stat-box'><div class='num' id='stat-rides'>-</div><div class='label'>전체 라이딩</div></div>
+      <div class='stat-box'><div class='num' id='stat-members'>-</div><div class='label'>활성 회원</div></div>
+      <div class='stat-box'><div class='num' id='stat-courses'>-</div><div class='label'>코스</div></div>
+    </div>
+    <h3 style='margin-bottom:10px;font-size:13px;color:#8b949e'>다음 라이딩</h3>
+    <div id='upcoming-rides'><div class='card'><p>불러오는 중...</p></div></div>
+  </div>
+
+  <!-- 라이딩 -->
+  <div class='page' id='page-rides'>
+    <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:12px'>
+      <strong style='font-size:15px'>라이딩 일정</strong>
+      <button class='btn btn-primary' onclick='showCreateRide()'>+ 등록</button>
+    </div>
+    <div id='rides-list'></div>
+  </div>
+
+  <!-- 아카이브 -->
+  <div class='page' id='page-archive'>
+    <h3 style='margin-bottom:12px;font-size:15px'>명예의 전당</h3>
+    <div id='leaderboard-list'></div>
+    <h3 style='margin:16px 0 10px;font-size:15px'>코스 라이브러리</h3>
+    <div id='courses-list'></div>
+  </div>
+
+  <!-- 라운지 -->
+  <div class='page' id='page-lounge'>
+    <div style='display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap'>
+      <button class='btn' style='background:#21262d' onclick='loadPosts(\"\")'>전체</button>
+      <button class='btn' style='background:#21262d' onclick='loadPosts(\"notice\")'>공지</button>
+      <button class='btn' style='background:#21262d' onclick='loadPosts(\"free\")'>자유</button>
+      <button class='btn' style='background:#21262d' onclick='loadPosts(\"gear\")'>장비</button>
+      <button class='btn' style='background:#21262d' onclick='loadPosts(\"market\")'>장터</button>
+    </div>
+    <div id='posts-list'></div>
+  </div>
+
+  <!-- 시스템 -->
+  <div class='page' id='page-system'>
+    <div id='system-panel'>
+      <div id='login-form' style='display:none'>
+        <h3 style='margin-bottom:12px'>로그인</h3>
+        <input id='login-name' placeholder='이름' />
+        <input id='login-phone' placeholder='전화번호 (선택)' />
+        <button class='btn btn-primary' style='width:100%' onclick='doLogin()'>로그인</button>
+      </div>
+      <div id='my-info' style='display:none'>
+        <div class='card' id='my-card'></div>
+        <h3 style='margin:16px 0 10px;font-size:14px'>이달의 정산</h3>
+        <div id='finance-summary'></div>
+        <button class='btn btn-danger' style='margin-top:12px' onclick='doLogout()'>로그아웃</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class='tab-bar'>
+    <div class='tab-item active' onclick='switchTab(\"home\",this)'>
+      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/></svg>홈
+    </div>
+    <div class='tab-item' onclick='switchTab(\"rides\",this)'>
+      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='5.5' cy='17.5' r='3'/><circle cx='18.5' cy='17.5' r='3'/><path d='M15 6H9l-2.5 8h11L15 6z'/></svg>라이딩
+    </div>
+    <div class='tab-item' onclick='switchTab(\"archive\",this)'>
+      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><polyline points='22 12 18 12 15 21 9 3 6 12 2 12'/></svg>아카이브
+    </div>
+    <div class='tab-item' onclick='switchTab(\"lounge\",this)'>
+      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/></svg>라운지
+    </div>
+    <div class='tab-item' onclick='switchTab(\"system\",this)'>
+      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>시스템
+    </div>
+  </nav>
+</div>
+<script>
+const API = '';
+let token = localStorage.getItem('bc_token');
+let me = JSON.parse(localStorage.getItem('bc_me') || 'null');
+
+function api(path, opts={}) {
+  const h = {'Content-Type':'application/json'};
+  if (token) h['Authorization'] = 'Bearer ' + token;
+  return fetch(API + path, {...opts, headers: h}).then(r => r.json());
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  el.classList.add('active');
+  if (name === 'home') loadHome();
+  if (name === 'rides') loadRides();
+  if (name === 'archive') loadArchive();
+  if (name === 'lounge') loadPosts('');
+  if (name === 'system') loadSystem();
+}
+
+function tierBadge(level) {
+  return '<span class=\"badge badge-' + level + '\">' + level + '</span>';
+}
+
+async function loadHome() {
+  const [rides, members, courses] = await Promise.all([
+    api('/api/rides?status=open'), api('/api/members'), api('/api/courses')
+  ]);
+  document.getElementById('stat-rides').textContent = rides.data ? rides.data.length : '-';
+  document.getElementById('stat-members').textContent = members.data ? members.data.length : '-';
+  document.getElementById('stat-courses').textContent = courses.data ? courses.data.length : '-';
+  const el = document.getElementById('upcoming-rides');
+  if (!rides.data || !rides.data.length) { el.innerHTML = '<div class=\"card\"><p>예정된 라이딩 없음</p></div>'; return; }
+  el.innerHTML = rides.data.slice(0,3).map(r =>
+    '<div class=\"card\"><h3>' + r.title + '</h3><p>' + r.scheduled_at + ' · ' + (r.meet_point||'') + '</p><span class=\"badge badge-open\">모집중</span></div>'
+  ).join('');
+}
+
+async function loadRides() {
+  const res = await api('/api/rides');
+  const el = document.getElementById('rides-list');
+  if (!res.data || !res.data.length) { el.innerHTML = '<div class=\"card\"><p>등록된 라이딩 없음</p></div>'; return; }
+  el.innerHTML = res.data.map(r =>
+    '<div class=\"card\"><h3>' + r.title + '</h3><p>' + r.scheduled_at + ' · ' + (r.meet_point||'') + '</p>' +
+    '<div style=\"margin-top:8px;display:flex;gap:6px\"><span class=\"badge badge-' + r.status + '\">' + r.status + '</span>' +
+    (token ? '<button class=\"btn btn-primary\" style=\"font-size:11px;padding:2px 10px\" onclick=\"joinRide(\\'' + r.id + '\\')\" >참가</button>' : '') +
+    '</div></div>'
+  ).join('');
+}
+
+async function joinRide(id) {
+  if (!token) { alert('로그인이 필요합니다'); return; }
+  const res = await api('/api/rides/' + id + '/join', {method:'POST', body:'{}'});
+  alert(res.data ? res.data.message : (res.error || '오류'));
+}
+
+function showCreateRide() {
+  if (!token) { alert('로그인이 필요합니다'); return; }
+  const title = prompt('라이딩 제목');
+  if (!title) return;
+  const sched = prompt('일정 (예: 2026-05-20 06:00)');
+  if (!sched) return;
+  const meet = prompt('집결지');
+  api('/api/rides', {method:'POST', body: JSON.stringify({title, scheduled_at: sched, meet_point: meet})})
+    .then(() => loadRides());
+}
+
+async function loadArchive() {
+  const [lb, courses] = await Promise.all([api('/api/members/leaderboard'), api('/api/courses')]);
+  const lbEl = document.getElementById('leaderboard-list');
+  if (lb.data && lb.data.length)
+    lbEl.innerHTML = lb.data.map((m,i) =>
+      '<div class=\"card\" style=\"display:flex;align-items:center;gap:10px\"><strong style=\"color:#58a6ff;min-width:20px\">' + (i+1) + '</strong>' +
+      '<div><div>' + m.name + ' ' + tierBadge(m.level) + '</div><div style=\"font-size:12px;color:#8b949e\">' + (m.total_distance_km||0).toFixed(0) + 'km · ' + (m.ride_count||0) + '회</div></div></div>'
+    ).join('');
+  const cEl = document.getElementById('courses-list');
+  if (courses.data && courses.data.length)
+    cEl.innerHTML = courses.data.map(c =>
+      '<div class=\"card\"><h3>' + c.name + '</h3><p>' + c.distance_km + 'km · 고도' + c.elevation_m + 'm · ' + c.difficulty + ' · ' + c.route_type + '</p></div>'
+    ).join('');
+}
+
+async function loadPosts(category) {
+  const res = await api('/api/posts' + (category ? '?category=' + category : ''));
+  const el = document.getElementById('posts-list');
+  if (!res.data || !res.data.length) { el.innerHTML = '<div class=\"card\"><p>게시글 없음</p></div>'; return; }
+  el.innerHTML = res.data.map(p =>
+    '<div class=\"card\"><h3>' + (p.pinned ? '📌 ' : '') + p.title + '</h3>' +
+    '<p style=\"font-size:11px;color:#8b949e\">' + p.category + ' · ' + p.created_at.slice(0,10) + '</p></div>'
+  ).join('');
+}
+
+async function loadSystem() {
+  if (!token || !me) {
+    document.getElementById('login-form').style.display = 'block';
+    document.getElementById('my-info').style.display = 'none';
+  } else {
+    document.getElementById('login-form').style.display = 'none';
+    document.getElementById('my-info').style.display = 'block';
+    document.getElementById('my-card').innerHTML =
+      '<h3>' + me.name + ' ' + tierBadge(me.level||'bronze') + '</h3>' +
+      '<p style=\"margin-top:6px\">' + (me.total_distance_km||0).toFixed(0) + 'km · ' + (me.ride_count||0) + '회 참가</p>' +
+      '<p style=\"font-size:11px;color:#8b949e;margin-top:4px\">역할: ' + me.role + '</p>';
+    const month = new Date().toISOString().slice(0,7);
+    const fin = await api('/api/finance/summary?month=' + month);
+    if (fin.data)
+      document.getElementById('finance-summary').innerHTML =
+        '<div class=\"card\"><p>총 지출: ' + (fin.data.total_expense||0).toLocaleString() + '원</p>' +
+        '<p>인당 분담: ' + Math.round(fin.data.per_member||0).toLocaleString() + '원</p>' +
+        '<p>회원 수: ' + (fin.data.member_count||0) + '명</p></div>';
+  }
+  if (me) document.getElementById('user-badge').textContent = me.name;
+}
+
+async function doLogin() {
+  const name = document.getElementById('login-name').value.trim();
+  if (!name) { alert('이름을 입력하세요'); return; }
+  const phone = document.getElementById('login-phone').value.trim();
+  const res = await api('/api/auth/login', {method:'POST', body: JSON.stringify({name, phone})});
+  if (res.ok) {
+    token = res.data.token; me = res.data.member;
+    localStorage.setItem('bc_token', token);
+    localStorage.setItem('bc_me', JSON.stringify(me));
+    loadSystem();
+  } else alert(res.error || '로그인 실패');
+}
+
+function doLogout() {
+  token = null; me = null;
+  localStorage.removeItem('bc_token'); localStorage.removeItem('bc_me');
+  document.getElementById('user-badge').textContent = '';
+  loadSystem();
+}
+
+// 초기화
+loadHome();
+loadSystem();
+</script>
+</body>
+</html>"))
+
+;; 메인 페이지 서빙
+(server-get "/"
+  (fn [$req]
+    (server-html (render-page))))

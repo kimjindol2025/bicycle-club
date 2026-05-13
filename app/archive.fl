@@ -1,0 +1,78 @@
+;; GET /api/archive/logs
+(server-get "/api/archive/logs"
+  (fn [$req]
+    (let [$uid     (get-uid $req)
+          $q       (get $req "query")
+          $ride-id (get $q "ride_id")
+          $sql     (if (nil-or-empty? $ride-id)
+                     "SELECT * FROM activity_logs ORDER BY logged_at DESC LIMIT 200"
+                     "SELECT * FROM activity_logs WHERE ride_id=? ORDER BY logged_at ASC")
+          $params  (if (nil-or-empty? $ride-id) [] [$ride-id])
+          $rows    (db-query DB $sql $params)]
+      (res-ok $rows))))
+
+;; POST /api/archive/logs — Append-only
+(server-post "/api/archive/logs"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$body       (json_parse (server_req_body $req))
+              $ride-id    (get $body "ride_id")
+              $event-type (or (get $body "event_type") "LOCATION")
+              $payload    (get $body "payload")
+              $new        {"id"         (str "log-" (now_ms))
+                           "ride_id"    $ride-id
+                           "member_id"  $uid
+                           "event_type" $event-type
+                           "payload"    (if (= (type $payload) "string") $payload (json_stringify $payload))
+                           "logged_at"  (now_iso)}]
+          (db-insert DB "activity_logs" $new)
+          (res-ok $new))))))
+
+;; GET /api/photos
+(server-get "/api/photos"
+  (fn [$req]
+    (let [$q       (get $req "query")
+          $ride-id (get $q "ride_id")
+          $sql     (if (nil-or-empty? $ride-id)
+                     "SELECT * FROM photos WHERE deleted_at IS NULL ORDER BY created_at DESC"
+                     "SELECT * FROM photos WHERE ride_id=? AND deleted_at IS NULL ORDER BY created_at DESC")
+          $params  (if (nil-or-empty? $ride-id) [] [$ride-id])
+          $rows    (db-query DB $sql $params)]
+      (res-ok $rows))))
+
+;; POST /api/photos
+(server-post "/api/photos"
+  (fn [$req]
+    (let [$uid (get-uid $req)]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$body    (json_parse (server_req_body $req))
+              $url     (get $body "url")
+              $ride-id (get $body "ride_id")
+              $caption (get $body "caption")
+              $exif    (get $body "exif_data")]
+          (if (nil-or-empty? $url)
+            (res-err "url 필수")
+            (let [$new {"id"          (str "photo-" (now_ms))
+                        "ride_id"     $ride-id
+                        "uploader_id" $uid
+                        "url"         $url
+                        "caption"     $caption
+                        "exif_data"   $exif
+                        "created_at"  (now_iso)}]
+              (db-insert DB "photos" $new)
+              (res-ok $new))))))))
+
+;; DELETE /api/photos/:id
+(server-delete "/api/photos/:id"
+  (fn [$req]
+    (let [$uid (get-uid $req)
+          $id  (get (get $req "params") "id")]
+      (if (nil-or-empty? $uid) (res-401)
+        (let [$rows (db-query DB "SELECT * FROM photos WHERE id=? AND deleted_at IS NULL" [$id])]
+          (if (empty? $rows) (res-404)
+            (let [$photo (first $rows)]
+              (if (and (not (admin? $uid)) (not (= $uid (get $photo "uploader_id")))) (res-403)
+                (do
+                  (db-exec DB "UPDATE photos SET deleted_at=? WHERE id=?" [(now_iso) $id])
+                  (res-ok {"deleted" true}))))))))))
