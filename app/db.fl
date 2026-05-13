@@ -1,267 +1,259 @@
-(define DB "/root/kim/bicycle-club/data/bicycle.sqlite")
+(define DB {"host" "localhost" "user" "root" "password" "" "database" "bicycle_club"})
 
 (defn db/init []
 
   ;; ── 플랫폼 슈퍼어드민 ──────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS superadmins (
-    id         TEXT PRIMARY KEY,
-    name       TEXT NOT NULL,
-    token      TEXT UNIQUE,
-    created_at TEXT NOT NULL
-  )" [])
+    id         VARCHAR(64) PRIMARY KEY,
+    name       VARCHAR(255) NOT NULL,
+    token      VARCHAR(255) UNIQUE,
+    created_at VARCHAR(64) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 동호회 (100개 수용) ────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS clubs (
-    id          TEXT PRIMARY KEY,
-    slug        TEXT UNIQUE NOT NULL,   -- URL용 식별자 (예: hangang-riders)
-    name        TEXT NOT NULL,
+    id          VARCHAR(64) PRIMARY KEY,
+    slug        VARCHAR(100) UNIQUE NOT NULL,
+    name        VARCHAR(255) NOT NULL,
     description TEXT,
-    location    TEXT,                   -- 주 활동 지역
-    logo_url    TEXT,
-    status      TEXT DEFAULT 'active',  -- active/suspended
-    created_at  TEXT NOT NULL,
-    deleted_at  TEXT
-  )" [])
+    location    VARCHAR(255),
+    logo_url    VARCHAR(500),
+    status      VARCHAR(20) DEFAULT 'active',
+    created_at  VARCHAR(64) NOT NULL,
+    deleted_at  VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
-  ;; ── 회원 (club_id 포함, 강화된 프로필) ─────────────────────────
+  ;; ── 회원 ───────────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS members (
-    id                 TEXT PRIMARY KEY,
-    club_id            TEXT NOT NULL,
-    name               TEXT NOT NULL,
-    phone              TEXT,
-    email              TEXT,
-    blood_type         TEXT,            -- A/B/AB/O
-    emergency_name     TEXT,            -- 비상연락처 이름
-    emergency_phone    TEXT,            -- 비상연락처 번호
-    bike_model         TEXT,            -- 자전거 기종
-    bike_components    TEXT,            -- 주요 컴포넌트 (JSON)
-    role               TEXT DEFAULT 'member',
-    -- superadmin: 플랫폼 전체
-    -- admin: 클럽 전체 관리
-    -- treasurer: 재무 담당
-    -- course_manager: 코스 담당
-    -- member: 정회원
-    -- associate: 준회원
-    zen_points         INTEGER DEFAULT 0,
-    level              TEXT DEFAULT 'ZEN-1',
-    total_distance_km  REAL DEFAULT 0,
-    ride_count         INTEGER DEFAULT 0,
-    join_date          TEXT,
-    status             TEXT DEFAULT 'active',
-    token              TEXT UNIQUE,
-    created_at         TEXT NOT NULL,
-    deleted_at         TEXT
-  )" [])
+    id                 VARCHAR(64) PRIMARY KEY,
+    club_id            VARCHAR(64) NOT NULL,
+    name               VARCHAR(255) NOT NULL,
+    phone              VARCHAR(30),
+    email              VARCHAR(255),
+    blood_type         VARCHAR(5),
+    emergency_name     VARCHAR(255),
+    emergency_phone    VARCHAR(30),
+    bike_model         VARCHAR(255),
+    bike_components    TEXT,
+    role               VARCHAR(30) DEFAULT 'member',
+    zen_points         INT DEFAULT 0,
+    level              VARCHAR(20) DEFAULT 'ZEN-1',
+    total_distance_km  DOUBLE DEFAULT 0,
+    ride_count         INT DEFAULT 0,
+    join_date          VARCHAR(64),
+    status             VARCHAR(20) DEFAULT 'active',
+    token              VARCHAR(64) UNIQUE,
+    created_at         VARCHAR(64) NOT NULL,
+    deleted_at         VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 라이딩 이벤트 ─────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS rides (
-    id             TEXT PRIMARY KEY,
-    club_id        TEXT NOT NULL,
-    title          TEXT NOT NULL,
-    organizer_id   TEXT NOT NULL,
-    course_id      TEXT,
-    scheduled_at   TEXT NOT NULL,
-    meet_lat       REAL,               -- 집결지 위도
-    meet_lng       REAL,               -- 집결지 경도
-    meet_point     TEXT,               -- 집결지 주소
-    checkin_radius INTEGER DEFAULT 200, -- 자동 체크인 반경(m)
-    capacity       INTEGER DEFAULT 20,
-    status         TEXT DEFAULT 'open',
+    id             VARCHAR(64) PRIMARY KEY,
+    club_id        VARCHAR(64) NOT NULL,
+    title          VARCHAR(255) NOT NULL,
+    organizer_id   VARCHAR(64) NOT NULL,
+    course_id      VARCHAR(64),
+    scheduled_at   VARCHAR(64) NOT NULL,
+    meet_lat       DOUBLE,
+    meet_lng       DOUBLE,
+    meet_point     VARCHAR(500),
+    checkin_radius INT DEFAULT 200,
+    capacity       INT DEFAULT 20,
+    status         VARCHAR(20) DEFAULT 'open',
     notes          TEXT,
-    created_at     TEXT NOT NULL,
-    deleted_at     TEXT
-  )" [])
+    created_at     VARCHAR(64) NOT NULL,
+    deleted_at     VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 라이딩 참가자 ─────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS ride_participants (
-    id          TEXT PRIMARY KEY,
-    club_id     TEXT NOT NULL,
-    ride_id     TEXT NOT NULL,
-    member_id   TEXT NOT NULL,
-    member_name TEXT,
-    status      TEXT DEFAULT 'pending',
-    joined_at   TEXT NOT NULL,
-    deleted_at  TEXT
-  )" [])
+    id          VARCHAR(64) PRIMARY KEY,
+    club_id     VARCHAR(64) NOT NULL,
+    ride_id     VARCHAR(64) NOT NULL,
+    member_id   VARCHAR(64) NOT NULL,
+    member_name VARCHAR(255),
+    status      VARCHAR(20) DEFAULT 'pending',
+    joined_at   VARCHAR(64) NOT NULL,
+    deleted_at  VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
-  ;; ── 출석 체크 (GPS 자동 포함) ─────────────────────────────────
+  ;; ── 출석 체크 (GPS 자동 포함, Append-only) ────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS attendance_checks (
-    id           TEXT PRIMARY KEY,
-    club_id      TEXT NOT NULL,
-    ride_id      TEXT NOT NULL,
-    member_id    TEXT NOT NULL,
-    lat          REAL,
-    lng          REAL,
-    distance_m   REAL,                 -- 집결지까지 거리(m)
-    auto_checked INTEGER DEFAULT 0,    -- 1=GPS 자동, 0=수동
-    checked_at   TEXT NOT NULL
-  )" [])
-  ;; Append-only — 삭제/수정 금지
+    id           VARCHAR(64) PRIMARY KEY,
+    club_id      VARCHAR(64) NOT NULL,
+    ride_id      VARCHAR(64) NOT NULL,
+    member_id    VARCHAR(64) NOT NULL,
+    lat          DOUBLE,
+    lng          DOUBLE,
+    distance_m   DOUBLE,
+    auto_checked INT DEFAULT 0,
+    checked_at   VARCHAR(64) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 코스 라이브러리 ───────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS courses (
-    id           TEXT PRIMARY KEY,
-    club_id      TEXT NOT NULL,
-    name         TEXT NOT NULL,
-    start_point  TEXT,
-    distance_km  REAL DEFAULT 0,
-    elevation_m  INTEGER DEFAULT 0,
-    difficulty   TEXT DEFAULT 'medium',
-    route_type   TEXT DEFAULT 'road',
-    gpx_data     TEXT,
+    id           VARCHAR(64) PRIMARY KEY,
+    club_id      VARCHAR(64) NOT NULL,
+    name         VARCHAR(255) NOT NULL,
+    start_point  VARCHAR(500),
+    distance_km  DOUBLE DEFAULT 0,
+    elevation_m  INT DEFAULT 0,
+    difficulty   VARCHAR(20) DEFAULT 'medium',
+    route_type   VARCHAR(20) DEFAULT 'road',
+    gpx_data     MEDIUMTEXT,
     notes        TEXT,
-    created_at   TEXT NOT NULL,
-    deleted_at   TEXT
-  )" [])
+    created_at   VARCHAR(64) NOT NULL,
+    deleted_at   VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 활동 로그 (Append-only) ───────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS activity_logs (
-    id         TEXT PRIMARY KEY,
-    club_id    TEXT NOT NULL,
-    ride_id    TEXT,
-    member_id  TEXT NOT NULL,
-    event_type TEXT NOT NULL,
+    id         VARCHAR(64) PRIMARY KEY,
+    club_id    VARCHAR(64) NOT NULL,
+    ride_id    VARCHAR(64),
+    member_id  VARCHAR(64) NOT NULL,
+    event_type VARCHAR(50) NOT NULL,
     payload    TEXT,
-    logged_at  TEXT NOT NULL
-  )" [])
+    logged_at  VARCHAR(64) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
-  ;; ── 월회비 납부 현황 ──────────────────────────────────────────
+  ;; ── 월회비 납부 현황 (Append-only) ───────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS dues_payments (
-    id         TEXT PRIMARY KEY,
-    club_id    TEXT NOT NULL,
-    member_id  TEXT NOT NULL,
-    year_month TEXT NOT NULL,          -- YYYY-MM
-    amount     INTEGER NOT NULL DEFAULT 0,
-    status     TEXT DEFAULT 'unpaid', -- paid/unpaid/partial/waived
-    paid_at    TEXT,
+    id         VARCHAR(64) PRIMARY KEY,
+    club_id    VARCHAR(64) NOT NULL,
+    member_id  VARCHAR(64) NOT NULL,
+    pay_month  VARCHAR(10) NOT NULL,
+    amount     INT NOT NULL DEFAULT 0,
+    status     VARCHAR(20) DEFAULT 'unpaid',
+    paid_at    VARCHAR(64),
     note       TEXT,
-    created_at TEXT NOT NULL
-  )" [])
-  ;; Append-only — 상태 변경은 신규 row 삽입
+    created_at VARCHAR(64) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 지출 내역 ─────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS expenses (
-    id           TEXT PRIMARY KEY,
-    club_id      TEXT NOT NULL,
-    category     TEXT NOT NULL,  -- 식대/보급/정비/장비/기타
-    amount       INTEGER NOT NULL,
+    id           VARCHAR(64) PRIMARY KEY,
+    club_id      VARCHAR(64) NOT NULL,
+    category     VARCHAR(50) NOT NULL,
+    amount       INT NOT NULL,
     description  TEXT,
-    receipt_url  TEXT,           -- 영수증 사진 URL
-    recorded_by  TEXT NOT NULL,  -- 재무담당 member_id
-    ride_id      TEXT,           -- 관련 라이딩 (선택)
-    year_month   TEXT NOT NULL,
-    created_at   TEXT NOT NULL,
-    deleted_at   TEXT
-  )" [])
+    receipt_url  VARCHAR(500),
+    recorded_by  VARCHAR(64) NOT NULL,
+    ride_id      VARCHAR(64),
+    pay_month    VARCHAR(10) NOT NULL,
+    created_at   VARCHAR(64) NOT NULL,
+    deleted_at   VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 게시판 ────────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS posts (
-    id         TEXT PRIMARY KEY,
-    club_id    TEXT NOT NULL,
-    category   TEXT DEFAULT 'free',
-    title      TEXT NOT NULL,
+    id         VARCHAR(64) PRIMARY KEY,
+    club_id    VARCHAR(64) NOT NULL,
+    category   VARCHAR(30) DEFAULT 'free',
+    title      VARCHAR(500) NOT NULL,
     content    TEXT,
-    author_id  TEXT NOT NULL,
-    pinned     INTEGER DEFAULT 0,
-    created_at TEXT NOT NULL,
-    updated_at TEXT,
-    deleted_at TEXT
-  )" [])
+    author_id  VARCHAR(64) NOT NULL,
+    pinned     INT DEFAULT 0,
+    created_at VARCHAR(64) NOT NULL,
+    updated_at VARCHAR(64),
+    deleted_at VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 댓글 ──────────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS comments (
-    id         TEXT PRIMARY KEY,
-    club_id    TEXT NOT NULL,
-    post_id    TEXT NOT NULL,
-    author_id  TEXT NOT NULL,
+    id         VARCHAR(64) PRIMARY KEY,
+    club_id    VARCHAR(64) NOT NULL,
+    post_id    VARCHAR(64) NOT NULL,
+    author_id  VARCHAR(64) NOT NULL,
     content    TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    deleted_at TEXT
-  )" [])
+    created_at VARCHAR(64) NOT NULL,
+    deleted_at VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 사진 아카이브 ─────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS photos (
-    id          TEXT PRIMARY KEY,
-    club_id     TEXT NOT NULL,
-    ride_id     TEXT,
-    uploader_id TEXT NOT NULL,
-    url         TEXT NOT NULL,
-    caption     TEXT,
-    created_at  TEXT NOT NULL,
-    deleted_at  TEXT
-  )" [])
+    id          VARCHAR(64) PRIMARY KEY,
+    club_id     VARCHAR(64) NOT NULL,
+    ride_id     VARCHAR(64),
+    uploader_id VARCHAR(64) NOT NULL,
+    url         VARCHAR(500) NOT NULL,
+    caption     VARCHAR(500),
+    created_at  VARCHAR(64) NOT NULL,
+    deleted_at  VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 가입 신청 ─────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS join_requests (
-    id          TEXT PRIMARY KEY,
-    club_id     TEXT NOT NULL,
-    name        TEXT NOT NULL,
-    phone       TEXT,
-    email       TEXT,
-    blood_type  TEXT,
-    bike_model  TEXT,
+    id          VARCHAR(64) PRIMARY KEY,
+    club_id     VARCHAR(64) NOT NULL,
+    name        VARCHAR(255) NOT NULL,
+    phone       VARCHAR(30),
+    email       VARCHAR(255),
+    blood_type  VARCHAR(5),
+    bike_model  VARCHAR(255),
     message     TEXT,
-    status      TEXT DEFAULT 'pending',  -- pending/approved/rejected
-    reviewed_by TEXT,
-    reviewed_at TEXT,
-    created_at  TEXT NOT NULL
-  )" [])
+    status      VARCHAR(20) DEFAULT 'pending',
+    reviewed_by VARCHAR(64),
+    reviewed_at VARCHAR(64),
+    created_at  VARCHAR(64) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── SNS 피드 ──────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS feed_posts (
-    id          TEXT PRIMARY KEY,
-    club_id     TEXT NOT NULL,
-    member_id   TEXT NOT NULL,
-    member_name TEXT,
+    id          VARCHAR(64) PRIMARY KEY,
+    club_id     VARCHAR(64) NOT NULL,
+    member_id   VARCHAR(64) NOT NULL,
+    member_name VARCHAR(255),
     content     TEXT,
-    photo_url   TEXT,
-    likes_count INTEGER DEFAULT 0,
-    created_at  TEXT NOT NULL,
-    deleted_at  TEXT
-  )" [])
+    photo_url   VARCHAR(500),
+    likes_count INT DEFAULT 0,
+    created_at  VARCHAR(64) NOT NULL,
+    deleted_at  VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   (db-exec DB "CREATE TABLE IF NOT EXISTS feed_likes (
-    id        TEXT PRIMARY KEY,
-    post_id   TEXT NOT NULL,
-    member_id TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  )" [])
+    id         VARCHAR(64) PRIMARY KEY,
+    post_id    VARCHAR(64) NOT NULL,
+    member_id  VARCHAR(64) NOT NULL,
+    created_at VARCHAR(64) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   ;; ── 대회 ──────────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS contests (
-    id          TEXT PRIMARY KEY,
-    club_id     TEXT NOT NULL,
-    title       TEXT NOT NULL,
+    id          VARCHAR(64) PRIMARY KEY,
+    club_id     VARCHAR(64) NOT NULL,
+    title       VARCHAR(255) NOT NULL,
     description TEXT,
-    start_date  TEXT,
-    end_date    TEXT,
-    status      TEXT DEFAULT 'open',
-    created_by  TEXT NOT NULL,
-    created_at  TEXT NOT NULL,
-    deleted_at  TEXT
-  )" [])
+    start_date  VARCHAR(30),
+    end_date    VARCHAR(30),
+    status      VARCHAR(20) DEFAULT 'open',
+    created_by  VARCHAR(64) NOT NULL,
+    created_at  VARCHAR(64) NOT NULL,
+    deleted_at  VARCHAR(64)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   (db-exec DB "CREATE TABLE IF NOT EXISTS contest_categories (
-    id          TEXT PRIMARY KEY,
-    contest_id  TEXT NOT NULL,
-    name        TEXT NOT NULL,
-    unit        TEXT,
-    prize       TEXT
-  )" [])
+    id         VARCHAR(64) PRIMARY KEY,
+    contest_id VARCHAR(64) NOT NULL,
+    name       VARCHAR(255) NOT NULL,
+    unit       VARCHAR(50),
+    prize      VARCHAR(255)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
   (db-exec DB "CREATE TABLE IF NOT EXISTS contest_records (
-    id          TEXT PRIMARY KEY,
-    contest_id  TEXT NOT NULL,
-    category_id TEXT NOT NULL,
-    club_id     TEXT NOT NULL,
-    member_id   TEXT NOT NULL,
-    member_name TEXT,
-    value       REAL NOT NULL,
+    id          VARCHAR(64) PRIMARY KEY,
+    contest_id  VARCHAR(64) NOT NULL,
+    category_id VARCHAR(64) NOT NULL,
+    club_id     VARCHAR(64) NOT NULL,
+    member_id   VARCHAR(64) NOT NULL,
+    member_name VARCHAR(255),
+    value       DOUBLE NOT NULL,
     note        TEXT,
-    recorded_at TEXT NOT NULL
-  )" [])
+    recorded_at VARCHAR(64) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
-  ;; ── 인덱스 (100개 동호회 쿼리 성능) ──────────────────────────
+  ;; ── 인덱스 ────────────────────────────────────────────────────
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_members_club ON members(club_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_rides_club ON rides(club_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_dues_club_month ON dues_payments(club_id, year_month)" []) (catch $e nil))
@@ -272,11 +264,11 @@
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_feed_likes ON feed_likes(post_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_contest_club ON contests(club_id)" []) (catch $e nil))
 
-  ;; ── 기본 슈퍼어드민 시드 ─────────────────────────────────────
+  ;; ── 슈퍼어드민 시드 ──────────────────────────────────────────
   (let [$existing (db-query DB "SELECT id FROM superadmins LIMIT 1" [])]
     (when (empty? $existing)
       (db-exec DB "INSERT INTO superadmins (id,name,token,created_at) VALUES (?,?,?,?)"
         ["sa-root" "플랫폼 관리자" "super-admin-token-bicycle-2026" (now-iso)])
       (println "  → 슈퍼어드민 시드 생성")))
 
-  (println "✓ DB 초기화 완료 (멀티테넌트 v2)"))
+  (println "✓ DB 초기화 완료 (MariaDB v2)"))

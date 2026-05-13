@@ -3,7 +3,7 @@
 (defn haversine [$lat1 $lng1 $lat2 $lng2]
   (let [$dlat (* (- $lat2 $lat1) 111320)
         $dlng (* (- $lng2 $lng1) 111320)
-        $cos  0.73]
+        $cos  0.793]
     (sqrt (+ (* $dlat $dlat) (* (* $dlng $cos) (* $dlng $cos))))))
 
 ;; ── GPS 체크인 (자동 출석) ────────────────────────────────────────

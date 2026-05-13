@@ -262,7 +262,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
            (let [$me-rows (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$uid])
                  $me      (if (empty? $me-rows) nil (first $me-rows))
                  $month   (str-slice (now-iso) 0 7)
-                 $fin     (db-query DB "SELECT SUM(amount) as total FROM expenses WHERE club_id=? AND year_month=? AND deleted_at IS NULL" [$club-id $month])
+                 $fin     (db-query DB "SELECT SUM(amount) as total FROM expenses WHERE club_id=? AND pay_month=? AND deleted_at IS NULL" [$club-id $month])
                  $total-e (or (get (first $fin) "total") 0)
                  $m-cnt   (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
                  $per     (if (> $m-cnt 0) (int (/ $total-e $m-cnt)) 0)]

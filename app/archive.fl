@@ -72,11 +72,10 @@
                           "uploader_id" $uid
                           "url"         $url
                           "caption"     (get $body "caption")
-                          "exif_data"   (get $body "exif_data")
                           "created_at"  (now-iso)}]
-                (db-exec DB "INSERT INTO photos (id,club_id,ride_id,uploader_id,url,caption,exif_data,created_at) VALUES (?,?,?,?,?,?,?,?)"
+                (db-exec DB "INSERT INTO photos (id,club_id,ride_id,uploader_id,url,caption,created_at) VALUES (?,?,?,?,?,?,?)"
                          [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "uploader_id")
-                          (get $new "url") (get $new "caption") (get $new "exif_data") (get $new "created_at")])
+                          (get $new "url") (get $new "caption") (get $new "created_at")])
                 (res-ok $new)))))))))
 
 ;; ── 사진 삭제 ────────────────────────────────────────────────────
