@@ -138,12 +138,12 @@
 
 ;; ── 내부: 라이딩 완료 후 ZEN 통계 갱신 ──────────────────────────
 (defn update-member-stats [$member-id $distance-km]
-  (let [$rows (db-query DB "SELECT total_distance_km, ride_count FROM members WHERE id=?" [$member-id])
+  (let [$rows (db-query DB "SELECT total_distance_km, ride_count, join_date FROM members WHERE id=?" [$member-id])
         $cur  (first $rows)]
     (when (not (nil? $cur))
       (let [$new-dist   (+ (or (get $cur "total_distance_km") 0) $distance-km)
             $new-count  (+ (or (get $cur "ride_count") 0) 1)
-            $new-points (calc-zen-points $new-count $new-dist "")
+            $new-points (calc-zen-points $new-count $new-dist (get $cur "join_date"))
             $new-level  (calc-zen-level $new-points)]
         (db-exec DB "UPDATE members SET total_distance_km=?, ride_count=?, zen_points=?, level=? WHERE id=?"
                  [$new-dist $new-count $new-points $new-level $member-id])))))

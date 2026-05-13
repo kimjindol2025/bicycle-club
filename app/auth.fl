@@ -55,25 +55,30 @@
   (let [$r (get-role $uid)]
     (or (= $r "admin") (= $r "course_manager"))))
 
-;; ZEN 포인트 → 레벨 (ZEN-1 ~ ZEN-10, ZEN-MAX=300)
+;; 가입월수 계산 (ISO 날짜 문자열 기준)
+(defn months-since [$date-str]
+  (if (nil-or-empty? $date-str) 0
+    (let [$now (now-iso)
+          $jy  (int (str-slice $date-str 0 4))
+          $jm  (int (str-slice $date-str 5 7))
+          $ny  (int (str-slice $now 0 4))
+          $nm  (int (str-slice $now 5 7))
+          $d   (+ (* (- $ny $jy) 12) (- $nm $jm))]
+      (if (< $d 0) 0 $d))))
+
+;; ZEN 포인트 계산: ride_count×10 + distance×0.5 + 가입월수×5
+(defn calc-zen-points [$ride-count $distance $join-date]
+  (let [$months (months-since $join-date)
+        $base   (+ (* $ride-count 10) (* $distance 0.5) (* $months 5))]
+    (int $base)))
+
+;; ZEN 레벨: ZEN-1(0~99) ZEN-2(100~299) ZEN-3(300~699) ZEN-MAX(700+)
 (defn calc-zen-level [$points]
   (cond
-    (>= $points 300) "ZEN-MAX"
-    (>= $points 250) "ZEN-10"
-    (>= $points 200) "ZEN-9"
-    (>= $points 160) "ZEN-8"
-    (>= $points 130) "ZEN-7"
-    (>= $points 100) "ZEN-6"
-    (>= $points 75)  "ZEN-5"
-    (>= $points 50)  "ZEN-4"
-    (>= $points 30)  "ZEN-3"
-    (>= $points 15)  "ZEN-2"
+    (>= $points 700) "ZEN-MAX"
+    (>= $points 300) "ZEN-3"
+    (>= $points 100) "ZEN-2"
     true             "ZEN-1"))
-
-;; ZEN 포인트 계산: ride_count*10 + distance*0.5 + 가입월수*5 (최대 300)
-(defn calc-zen-points [$ride-count $distance $join-date]
-  (let [$base (+ (* $ride-count 10) (* $distance 0.5))]
-    (min 300 (int $base))))
 
 (defn gen-token []
   (str "tk-" (now-ms) "-" (str-slice (uuid) 0 16)))
