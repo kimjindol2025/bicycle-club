@@ -10,6 +10,7 @@
 (load "./app/archive.fl")
 (load "./app/join.fl")
 (load "./app/sns.fl")
+(load "./app/contests.fl")
 (load "./app/render.fl")
 
 (db/init)
