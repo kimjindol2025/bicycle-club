@@ -17,7 +17,7 @@
       (if (nil? $club) (res-404)
         (if (nil-or-empty? $uid) (res-401)
           (let [$club-id  (get $club "id")
-                $body     (json_parse (server_req_body $req))
+                $body     (json-parse (server-req-body $req))
                 $lat      (get $body "lat")
                 $lng      (get $body "lng")
                 $ride-rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$ride-id $club-id])]
@@ -34,7 +34,7 @@
                                        (haversine $lat $lng $meet-lat $meet-lng)
                                        nil)
                         $auto-checked (if (and (not (nil? $distance)) (<= $distance $radius)) 1 0)
-                        $new         {"id"           (str "att-" (now_ms))
+                        $new         {"id"           (str "att-" (now-ms))
                                       "club_id"      $club-id
                                       "ride_id"      $ride-id
                                       "member_id"    $uid
@@ -42,7 +42,7 @@
                                       "lng"          $lng
                                       "distance_m"   $distance
                                       "auto_checked" $auto-checked
-                                      "checked_at"   (now_iso)}]
+                                      "checked_at"   (now-iso)}]
                     (db-exec DB "INSERT INTO attendance_checks (id,club_id,ride_id,member_id,lat,lng,distance_m,auto_checked,checked_at) VALUES (?,?,?,?,?,?,?,?,?)"
                [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
                 (get $new "lat") (get $new "lng") (get $new "distance_m") (get $new "auto_checked") (get $new "checked_at")])
@@ -81,11 +81,11 @@
       (if (nil? $club) (res-404)
         (if (or (nil-or-empty? $uid) (not (admin? $uid))) (res-403)
           (let [$club-id   (get $club "id")
-                $body      (json_parse (server_req_body $req))
+                $body      (json-parse (server-req-body $req))
                 $member-id (get $body "member_id")]
             (if (nil-or-empty? $member-id)
               (res-err "member_id 필수")
-              (let [$new {"id"           (str "att-" (now_ms))
+              (let [$new {"id"           (str "att-" (now-ms))
                           "club_id"      $club-id
                           "ride_id"      $ride-id
                           "member_id"    $member-id
@@ -93,7 +93,7 @@
                           "lng"          nil
                           "distance_m"   nil
                           "auto_checked" 0
-                          "checked_at"   (now_iso)}]
+                          "checked_at"   (now-iso)}]
                 (db-exec DB "INSERT INTO attendance_checks (id,club_id,ride_id,member_id,lat,lng,distance_m,auto_checked,checked_at) VALUES (?,?,?,?,?,?,?,?,?)"
                [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
                 (get $new "lat") (get $new "lng") (get $new "distance_m") (get $new "auto_checked") (get $new "checked_at")])

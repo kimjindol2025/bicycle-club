@@ -5,6 +5,9 @@
 (load "./app/rides.fl")
 (load "./app/dues.fl")
 (load "./app/attendance.fl")
+(load "./app/courses.fl")
+(load "./app/lounge.fl")
+(load "./app/archive.fl")
 (load "./app/render.fl")
 
 (db/init)

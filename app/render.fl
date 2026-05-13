@@ -17,19 +17,22 @@ header h1{font-size:16px;font-weight:700;color:#58a6ff}
 .badge-open{background:#1a4a1a;color:#3fb950}
 .badge-completed{background:#1a2a4a;color:#58a6ff}
 .badge-waitlist{background:#3a2a10;color:#d29922}
-.badge-bronze{background:#2a1a0a;color:#cd7f32}
-.badge-silver{background:#1a2a2a;color:#c0c0c0}
-.badge-gold{background:#2a2a0a;color:#ffd700}
-.badge-diamond{background:#1a1a3a;color:#b9f2ff}
+.badge-ZEN-1{background:#1a2a2a;color:#8b949e}
+.badge-ZEN-2{background:#1a2a2a;color:#58a6ff}
+.badge-ZEN-3{background:#2a2a0a;color:#ffd700}
+.badge-ZEN-MAX{background:#1a1a3a;color:#b9f2ff}
 .btn{padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:600}
 .btn-primary{background:#238636;color:#fff}
 .btn-danger{background:#b91c1c;color:#fff}
+.btn-secondary{background:#21262d;color:#e6edf3;border:1px solid #30363d}
 .stat-row{display:flex;gap:10px;margin-bottom:16px}
 .stat-box{flex:1;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;text-align:center}
 .stat-box .num{font-size:22px;font-weight:700;color:#58a6ff}
 .stat-box .label{font-size:11px;color:#8b949e;margin-top:2px}
 input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px 10px;color:#e6edf3;font-size:13px;margin-bottom:8px;outline:none}
 input:focus,textarea:focus{border-color:#58a6ff}
+#club-name-tag{margin-left:auto;font-size:11px;color:#3fb950;font-weight:600;background:#1a4a1a;padding:2px 8px;border-radius:10px;white-space:nowrap}
+#user-badge{font-size:12px;color:#8b949e;margin-left:4px}
 ")
 
 (defn render-page []
@@ -46,8 +49,18 @@ input:focus,textarea:focus{border-color:#58a6ff}
   <header>
     <svg width='20' height='20' viewBox='0 0 24 24' fill='#58a6ff'><circle cx='5.5' cy='17.5' r='3.5'/><circle cx='18.5' cy='17.5' r='3.5'/><path d='M15 6H9l-3 8h12l-3-8z' fill='none' stroke='#58a6ff' stroke-width='1.5'/></svg>
     <h1>자전거 동호회</h1>
-    <span id='user-badge' style='margin-left:auto;font-size:12px;color:#8b949e'></span>
+    <span id='club-name-tag'></span>
+    <span id='user-badge'></span>
   </header>
+
+  <!-- 동호회 선택 (slug 미설정 시 오버레이) -->
+  <div id='slug-overlay' style='display:none;padding:40px 16px;text-align:center'>
+    <h2 style='color:#58a6ff;margin-bottom:8px'>동호회 선택</h2>
+    <p style='color:#8b949e;font-size:13px;margin-bottom:20px'>접속할 동호회 주소를 입력하세요</p>
+    <input id='slug-input' placeholder='동호회 주소 (예: hangang-riders)' style='text-align:center' />
+    <button class='btn btn-primary' style='width:100%' onclick='setSlug()'>접속</button>
+    <div id='slug-clubs' style='margin-top:20px'></div>
+  </div>
 
   <!-- 대시보드 -->
   <div class='page active' id='page-home'>
@@ -80,11 +93,11 @@ input:focus,textarea:focus{border-color:#58a6ff}
   <!-- 라운지 -->
   <div class='page' id='page-lounge'>
     <div style='display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap'>
-      <button class='btn' style='background:#21262d' onclick='loadPosts(\"\")'>전체</button>
-      <button class='btn' style='background:#21262d' onclick='loadPosts(\"notice\")'>공지</button>
-      <button class='btn' style='background:#21262d' onclick='loadPosts(\"free\")'>자유</button>
-      <button class='btn' style='background:#21262d' onclick='loadPosts(\"gear\")'>장비</button>
-      <button class='btn' style='background:#21262d' onclick='loadPosts(\"market\")'>장터</button>
+      <button class='btn btn-secondary' onclick='loadPosts(\"\")'>전체</button>
+      <button class='btn btn-secondary' onclick='loadPosts(\"notice\")'>공지</button>
+      <button class='btn btn-secondary' onclick='loadPosts(\"free\")'>자유</button>
+      <button class='btn btn-secondary' onclick='loadPosts(\"gear\")'>장비</button>
+      <button class='btn btn-secondary' onclick='loadPosts(\"market\")'>장터</button>
     </div>
     <div id='posts-list'></div>
   </div>
@@ -97,12 +110,14 @@ input:focus,textarea:focus{border-color:#58a6ff}
         <input id='login-name' placeholder='이름' />
         <input id='login-phone' placeholder='전화번호 (선택)' />
         <button class='btn btn-primary' style='width:100%' onclick='doLogin()'>로그인</button>
+        <button class='btn btn-secondary' style='width:100%;margin-top:8px' onclick='changeClub()'>동호회 변경</button>
       </div>
       <div id='my-info' style='display:none'>
         <div class='card' id='my-card'></div>
         <h3 style='margin:16px 0 10px;font-size:14px'>이달의 정산</h3>
         <div id='finance-summary'></div>
-        <button class='btn btn-danger' style='margin-top:12px' onclick='doLogout()'>로그아웃</button>
+        <button class='btn btn-secondary' style='margin-top:12px;width:100%' onclick='changeClub()'>동호회 변경</button>
+        <button class='btn btn-danger' style='margin-top:8px;width:100%' onclick='doLogout()'>로그아웃</button>
       </div>
     </div>
   </div>
@@ -129,6 +144,8 @@ input:focus,textarea:focus{border-color:#58a6ff}
 const API = '';
 let token = localStorage.getItem('bc_token');
 let me = JSON.parse(localStorage.getItem('bc_me') || 'null');
+let SLUG = localStorage.getItem('bc_slug') || '';
+let CLUB_NAME = localStorage.getItem('bc_club_name') || '';
 
 function api(path, opts={}) {
   const h = {'Content-Type':'application/json'};
@@ -136,7 +153,73 @@ function api(path, opts={}) {
   return fetch(API + path, {...opts, headers: h}).then(r => r.json());
 }
 
+function slugApi(subpath, opts={}) {
+  return api('/api/' + SLUG + subpath, opts);
+}
+
+function updateHeader() {
+  const nameTag = document.getElementById('club-name-tag');
+  const badge = document.getElementById('user-badge');
+  nameTag.textContent = CLUB_NAME || (SLUG ? SLUG : '');
+  badge.textContent = me ? me.name : '';
+}
+
+function showSlugOverlay() {
+  document.getElementById('slug-overlay').style.display = 'block';
+  document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+  document.querySelector('.tab-bar').style.display = 'none';
+  // 공개 동호회 목록 로드
+  api('/api/clubs').then(res => {
+    if (!res.data) return;
+    const el = document.getElementById('slug-clubs');
+    el.innerHTML = '<p style=\"font-size:12px;color:#8b949e;margin-bottom:8px\">또는 아래에서 선택</p>' +
+      res.data.map(c =>
+        '<div class=\"card\" style=\"cursor:pointer;text-align:left\" onclick=\"pickClub(\\'' + c.slug + '\\',\\'' + c.name.replace(/'/g,\"\\\\''\") + '\\')\">'+
+        '<h3>' + c.name + '</h3><p>' + (c.location||'') + (c.description ? ' · ' + c.description.slice(0,30) : '') + '</p></div>'
+      ).join('');
+  });
+}
+
+function hideSlugOverlay() {
+  document.getElementById('slug-overlay').style.display = 'none';
+  document.querySelectorAll('.page').forEach(p => p.style.display = '');
+  document.querySelector('.tab-bar').style.display = '';
+  document.getElementById('page-home').style.display = 'block';
+}
+
+function pickClub(slug, name) {
+  document.getElementById('slug-input').value = slug;
+  setSlug(name);
+}
+
+function setSlug(knownName) {
+  const val = document.getElementById('slug-input').value.trim();
+  if (!val) { alert('동호회 주소를 입력하세요'); return; }
+  api('/api/clubs/' + val).then(res => {
+    if (!res.data) { alert('동호회를 찾을 수 없습니다: ' + val); return; }
+    SLUG = val;
+    CLUB_NAME = knownName || res.data.name || val;
+    localStorage.setItem('bc_slug', SLUG);
+    localStorage.setItem('bc_club_name', CLUB_NAME);
+    updateHeader();
+    hideSlugOverlay();
+    loadHome();
+  });
+}
+
+function changeClub() {
+  SLUG = ''; CLUB_NAME = '';
+  token = null; me = null;
+  localStorage.removeItem('bc_slug');
+  localStorage.removeItem('bc_club_name');
+  localStorage.removeItem('bc_token');
+  localStorage.removeItem('bc_me');
+  updateHeader();
+  showSlugOverlay();
+}
+
 function switchTab(name, el) {
+  if (!SLUG) { showSlugOverlay(); return; }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
@@ -148,13 +231,14 @@ function switchTab(name, el) {
   if (name === 'system') loadSystem();
 }
 
-function tierBadge(level) {
+function zenBadge(level) {
   return '<span class=\"badge badge-' + level + '\">' + level + '</span>';
 }
 
 async function loadHome() {
+  if (!SLUG) { showSlugOverlay(); return; }
   const [rides, members, courses] = await Promise.all([
-    api('/api/rides?status=open'), api('/api/members'), api('/api/courses')
+    slugApi('/rides?status=open'), slugApi('/members'), slugApi('/courses')
   ]);
   document.getElementById('stat-rides').textContent = rides.data ? rides.data.length : '-';
   document.getElementById('stat-members').textContent = members.data ? members.data.length : '-';
@@ -167,7 +251,8 @@ async function loadHome() {
 }
 
 async function loadRides() {
-  const res = await api('/api/rides');
+  if (!SLUG) return;
+  const res = await slugApi('/rides');
   const el = document.getElementById('rides-list');
   if (!res.data || !res.data.length) { el.innerHTML = '<div class=\"card\"><p>등록된 라이딩 없음</p></div>'; return; }
   el.innerHTML = res.data.map(r =>
@@ -180,7 +265,7 @@ async function loadRides() {
 
 async function joinRide(id) {
   if (!token) { alert('로그인이 필요합니다'); return; }
-  const res = await api('/api/rides/' + id + '/join', {method:'POST', body:'{}'});
+  const res = await slugApi('/rides/' + id + '/join', {method:'POST', body:'{}'});
   alert(res.data ? res.data.message : (res.error || '오류'));
 }
 
@@ -191,27 +276,31 @@ function showCreateRide() {
   const sched = prompt('일정 (예: 2026-05-20 06:00)');
   if (!sched) return;
   const meet = prompt('집결지');
-  api('/api/rides', {method:'POST', body: JSON.stringify({title, scheduled_at: sched, meet_point: meet})})
+  slugApi('/rides', {method:'POST', body: JSON.stringify({title, scheduled_at: sched, meet_point: meet})})
     .then(() => loadRides());
 }
 
 async function loadArchive() {
-  const [lb, courses] = await Promise.all([api('/api/members/leaderboard'), api('/api/courses')]);
+  if (!SLUG) return;
+  const [lb, courses] = await Promise.all([slugApi('/members/leaderboard'), slugApi('/courses')]);
   const lbEl = document.getElementById('leaderboard-list');
   if (lb.data && lb.data.length)
     lbEl.innerHTML = lb.data.map((m,i) =>
       '<div class=\"card\" style=\"display:flex;align-items:center;gap:10px\"><strong style=\"color:#58a6ff;min-width:20px\">' + (i+1) + '</strong>' +
-      '<div><div>' + m.name + ' ' + tierBadge(m.level) + '</div><div style=\"font-size:12px;color:#8b949e\">' + (m.total_distance_km||0).toFixed(0) + 'km · ' + (m.ride_count||0) + '회</div></div></div>'
+      '<div><div>' + m.name + ' ' + zenBadge(m.level||'ZEN-1') + '</div><div style=\"font-size:12px;color:#8b949e\">' + (m.total_distance_km||0).toFixed(0) + 'km · ' + (m.ride_count||0) + '회</div></div></div>'
     ).join('');
+  else lbEl.innerHTML = '<div class=\"card\"><p>아직 랭킹 없음</p></div>';
   const cEl = document.getElementById('courses-list');
   if (courses.data && courses.data.length)
     cEl.innerHTML = courses.data.map(c =>
       '<div class=\"card\"><h3>' + c.name + '</h3><p>' + c.distance_km + 'km · 고도' + c.elevation_m + 'm · ' + c.difficulty + ' · ' + c.route_type + '</p></div>'
     ).join('');
+  else cEl.innerHTML = '<div class=\"card\"><p>등록된 코스 없음</p></div>';
 }
 
 async function loadPosts(category) {
-  const res = await api('/api/posts' + (category ? '?category=' + category : ''));
+  if (!SLUG) return;
+  const res = await slugApi('/posts' + (category ? '?category=' + category : ''));
   const el = document.getElementById('posts-list');
   if (!res.data || !res.data.length) { el.innerHTML = '<div class=\"card\"><p>게시글 없음</p></div>'; return; }
   el.innerHTML = res.data.map(p =>
@@ -221,6 +310,7 @@ async function loadPosts(category) {
 }
 
 async function loadSystem() {
+  if (!SLUG) { showSlugOverlay(); return; }
   if (!token || !me) {
     document.getElementById('login-form').style.display = 'block';
     document.getElementById('my-info').style.display = 'none';
@@ -228,25 +318,25 @@ async function loadSystem() {
     document.getElementById('login-form').style.display = 'none';
     document.getElementById('my-info').style.display = 'block';
     document.getElementById('my-card').innerHTML =
-      '<h3>' + me.name + ' ' + tierBadge(me.level||'bronze') + '</h3>' +
+      '<h3>' + me.name + ' ' + zenBadge(me.level||'ZEN-1') + '</h3>' +
       '<p style=\"margin-top:6px\">' + (me.total_distance_km||0).toFixed(0) + 'km · ' + (me.ride_count||0) + '회 참가</p>' +
       '<p style=\"font-size:11px;color:#8b949e;margin-top:4px\">역할: ' + me.role + '</p>';
     const month = new Date().toISOString().slice(0,7);
-    const fin = await api('/api/finance/summary?month=' + month);
+    const fin = await slugApi('/finance/summary?month=' + month);
     if (fin.data)
       document.getElementById('finance-summary').innerHTML =
         '<div class=\"card\"><p>총 지출: ' + (fin.data.total_expense||0).toLocaleString() + '원</p>' +
         '<p>인당 분담: ' + Math.round(fin.data.per_member||0).toLocaleString() + '원</p>' +
         '<p>회원 수: ' + (fin.data.member_count||0) + '명</p></div>';
   }
-  if (me) document.getElementById('user-badge').textContent = me.name;
+  updateHeader();
 }
 
 async function doLogin() {
   const name = document.getElementById('login-name').value.trim();
   if (!name) { alert('이름을 입력하세요'); return; }
   const phone = document.getElementById('login-phone').value.trim();
-  const res = await api('/api/auth/login', {method:'POST', body: JSON.stringify({name, phone})});
+  const res = await api('/api/auth/login', {method:'POST', body: JSON.stringify({name, phone, club_slug: SLUG})});
   if (res.ok) {
     token = res.data.token; me = res.data.member;
     localStorage.setItem('bc_token', token);
@@ -258,13 +348,18 @@ async function doLogin() {
 function doLogout() {
   token = null; me = null;
   localStorage.removeItem('bc_token'); localStorage.removeItem('bc_me');
-  document.getElementById('user-badge').textContent = '';
+  updateHeader();
   loadSystem();
 }
 
 // 초기화
-loadHome();
-loadSystem();
+updateHeader();
+if (!SLUG) {
+  showSlugOverlay();
+} else {
+  loadHome();
+  loadSystem();
+}
 </script>
 </body>
 </html>"))

@@ -18,7 +18,7 @@
 
 ;; 슈퍼어드민 여부
 (defn superadmin? [$req]
-  (let [$auth (server_req_header $req "authorization")]
+  (let [$auth (server-req-header $req "authorization")]
     (if (nil-or-empty? $auth) false
       (let [$token (str-replace $auth "Bearer " "")
             $rows  (db-query DB "SELECT id FROM superadmins WHERE token=?" [$token])]
@@ -26,7 +26,7 @@
 
 ;; 토큰 → 회원 id
 (defn get-uid [$req]
-  (let [$auth (server_req_header $req "authorization")]
+  (let [$auth (server-req-header $req "authorization")]
     (if (nil-or-empty? $auth) nil
       (let [$token (str-replace $auth "Bearer " "")
             $rows  (db-query DB "SELECT id FROM members WHERE token=? AND status='active' AND deleted_at IS NULL" [$token])]
@@ -76,7 +76,7 @@
     (min 300 (int $base))))
 
 (defn gen-token []
-  (str "tk-" (now_ms) "-" (str-slice (uuid) 0 16)))
+  (str "tk-" (now-ms) "-" (str-slice (uuid) 0 16)))
 
 ;; ── 클럽 슬러그로 club_id 조회 헬퍼 ─────────────────────────────
 (defn get-club-by-slug [$slug]
@@ -86,7 +86,7 @@
 ;; ── 로그인 ────────────────────────────────────────────────────────
 (server-post "/api/auth/login"
   (fn [$req]
-    (let [$body  (json_parse (server_req_body $req))
+    (let [$body  (json-parse (server-req-body $req))
           $slug  (get $body "club_slug")
           $name  (get $body "name")
           $phone (get $body "phone")]

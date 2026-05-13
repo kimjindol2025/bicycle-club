@@ -1,82 +1,98 @@
-;; GET /api/archive/logs
-(server-get "/api/archive/logs"
+;; ── 활동 로그 조회 (Append-only) ────────────────────────────────
+(server-get "/api/:slug/archive/logs"
   (fn [$req]
-    (let [$uid     (get-uid $req)
-          $q       (get $req "query")
-          $ride-id (get $q "ride_id")
-          $sql     (if (nil-or-empty? $ride-id)
-                     "SELECT * FROM activity_logs ORDER BY logged_at DESC LIMIT 200"
-                     "SELECT * FROM activity_logs WHERE ride_id=? ORDER BY logged_at ASC")
-          $params  (if (nil-or-empty? $ride-id) [] [$ride-id])
-          $rows    (db-query DB $sql $params)]
-      (res-ok $rows))))
+    (let [$slug    (get (get $req "params") "slug")
+          $ride-id (get (get $req "query") "ride_id")
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$club-id (get $club "id")
+              $sql     (if (nil-or-empty? $ride-id)
+                         "SELECT * FROM activity_logs WHERE club_id=? ORDER BY logged_at DESC LIMIT 200"
+                         "SELECT * FROM activity_logs WHERE club_id=? AND ride_id=? ORDER BY logged_at ASC")
+              $params  (if (nil-or-empty? $ride-id) [$club-id] [$club-id $ride-id])
+              $rows    (db-query DB $sql $params)]
+          (res-ok $rows))))))
 
-;; POST /api/archive/logs — Append-only
-(server-post "/api/archive/logs"
+;; ── 활동 로그 기록 (Append-only, 삭제/수정 금지) ─────────────────
+(server-post "/api/:slug/archive/logs"
   (fn [$req]
-    (let [$uid (get-uid $req)]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$body       (json_parse (server_req_body $req))
-              $ride-id    (get $body "ride_id")
-              $event-type (or (get $body "event_type") "LOCATION")
-              $payload    (get $body "payload")
-              $new        {"id"         (str "log-" (now_ms))
-                           "ride_id"    $ride-id
-                           "member_id"  $uid
-                           "event_type" $event-type
-                           "payload"    (if (= (type $payload) "string") $payload (json_stringify $payload))
-                           "logged_at"  (now_iso)}]
-          (db-exec DB "INSERT INTO activity_logs (id,ride_id,member_id,event_type,payload,logged_at) VALUES (?,?,?,?,?,?)"
-                   [(get $new "id") (get $new "ride_id") (get $new "member_id")
-                    (get $new "event_type") (get $new "payload") (get $new "logged_at")])
-          (res-ok $new))))))
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id    (get $club "id")
+                $body       (json-parse (server-req-body $req))
+                $ride-id    (get $body "ride_id")
+                $event-type (or (get $body "event_type") "LOCATION")
+                $payload    (get $body "payload")
+                $new        {"id"         (str "log-" (now-ms))
+                             "club_id"    $club-id
+                             "ride_id"    $ride-id
+                             "member_id"  $uid
+                             "event_type" $event-type
+                             "payload"    (if (= (type $payload) "string") $payload (json-stringify $payload))
+                             "logged_at"  (now-iso)}]
+            (db-exec DB "INSERT INTO activity_logs (id,club_id,ride_id,member_id,event_type,payload,logged_at) VALUES (?,?,?,?,?,?,?)"
+                     [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
+                      (get $new "event_type") (get $new "payload") (get $new "logged_at")])
+            (res-ok $new)))))))
 
-;; GET /api/photos
-(server-get "/api/photos"
+;; ── 사진 목록 ────────────────────────────────────────────────────
+(server-get "/api/:slug/photos"
   (fn [$req]
-    (let [$q       (get $req "query")
-          $ride-id (get $q "ride_id")
-          $sql     (if (nil-or-empty? $ride-id)
-                     "SELECT * FROM photos WHERE deleted_at IS NULL ORDER BY created_at DESC"
-                     "SELECT * FROM photos WHERE ride_id=? AND deleted_at IS NULL ORDER BY created_at DESC")
-          $params  (if (nil-or-empty? $ride-id) [] [$ride-id])
-          $rows    (db-query DB $sql $params)]
-      (res-ok $rows))))
+    (let [$slug    (get (get $req "params") "slug")
+          $ride-id (get (get $req "query") "ride_id")
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$club-id (get $club "id")
+              $sql     (if (nil-or-empty? $ride-id)
+                         "SELECT * FROM photos WHERE club_id=? AND deleted_at IS NULL ORDER BY created_at DESC"
+                         "SELECT * FROM photos WHERE club_id=? AND ride_id=? AND deleted_at IS NULL ORDER BY created_at DESC")
+              $params  (if (nil-or-empty? $ride-id) [$club-id] [$club-id $ride-id])
+              $rows    (db-query DB $sql $params)]
+          (res-ok $rows))))))
 
-;; POST /api/photos
-(server-post "/api/photos"
+;; ── 사진 업로드 ──────────────────────────────────────────────────
+(server-post "/api/:slug/photos"
   (fn [$req]
-    (let [$uid (get-uid $req)]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$body    (json_parse (server_req_body $req))
-              $url     (get $body "url")
-              $ride-id (get $body "ride_id")
-              $caption (get $body "caption")
-              $exif    (get $body "exif_data")]
-          (if (nil-or-empty? $url)
-            (res-err "url 필수")
-            (let [$new {"id"          (str "photo-" (now_ms))
-                        "ride_id"     $ride-id
-                        "uploader_id" $uid
-                        "url"         $url
-                        "caption"     $caption
-                        "exif_data"   $exif
-                        "created_at"  (now_iso)}]
-              (db-exec DB "INSERT INTO photos (id,ride_id,uploader_id,url,caption,exif_data,created_at) VALUES (?,?,?,?,?,?,?)"
-                       [(get $new "id") (get $new "ride_id") (get $new "uploader_id")
-                        (get $new "url") (get $new "caption") (get $new "exif_data") (get $new "created_at")])
-              (res-ok $new))))))))
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $body    (json-parse (server-req-body $req))
+                $url     (get $body "url")]
+            (if (nil-or-empty? $url)
+              (res-err "url 필수")
+              (let [$new {"id"          (str "photo-" (now-ms))
+                          "club_id"     $club-id
+                          "ride_id"     (get $body "ride_id")
+                          "uploader_id" $uid
+                          "url"         $url
+                          "caption"     (get $body "caption")
+                          "exif_data"   (get $body "exif_data")
+                          "created_at"  (now-iso)}]
+                (db-exec DB "INSERT INTO photos (id,club_id,ride_id,uploader_id,url,caption,exif_data,created_at) VALUES (?,?,?,?,?,?,?,?)"
+                         [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "uploader_id")
+                          (get $new "url") (get $new "caption") (get $new "exif_data") (get $new "created_at")])
+                (res-ok $new)))))))))
 
-;; DELETE /api/photos/:id
-(server-delete "/api/photos/:id"
+;; ── 사진 삭제 ────────────────────────────────────────────────────
+(server-delete "/api/:slug/photos/:id"
   (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM photos WHERE id=? AND deleted_at IS NULL" [$id])]
-          (if (empty? $rows) (res-404)
-            (let [$photo (first $rows)]
-              (if (and (not (admin? $uid)) (not (= $uid (get $photo "uploader_id")))) (res-403)
-                (do
-                  (db-exec DB "UPDATE photos SET deleted_at=? WHERE id=?" [(now_iso) $id])
-                  (res-ok {"deleted" true}))))))))))
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM photos WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (let [$photo (first $rows)]
+                (if (and (not (admin? $uid)) (not (= $uid (get $photo "uploader_id")))) (res-403)
+                  (do
+                    (db-exec DB "UPDATE photos SET deleted_at=? WHERE id=?" [(now-iso) $id])
+                    (res-ok {"deleted" true})))))))))))

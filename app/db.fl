@@ -202,7 +202,7 @@
   (let [$existing (db-query DB "SELECT id FROM superadmins LIMIT 1" [])]
     (when (empty? $existing)
       (db-exec DB "INSERT INTO superadmins (id,name,token,created_at) VALUES (?,?,?,?)"
-        ["sa-root" "플랫폼 관리자" "super-admin-token-bicycle-2026" (now_iso)])
+        ["sa-root" "플랫폼 관리자" "super-admin-token-bicycle-2026" (now-iso)])
       (println "  → 슈퍼어드민 시드 생성")))
 
   (println "✓ DB 초기화 완료 (멀티테넌트 v2)"))

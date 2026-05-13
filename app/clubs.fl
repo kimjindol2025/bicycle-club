@@ -32,7 +32,7 @@
   (fn [$req]
     (if (not (superadmin? $req))
       (res-403)
-      (let [$body (json_parse (server_req_body $req))
+      (let [$body (json-parse (server-req-body $req))
             $slug (get $body "slug")
             $name (get $body "name")]
         (if (or (nil-or-empty? $slug) (nil-or-empty? $name))
@@ -40,14 +40,14 @@
           (let [$existing (db-query DB "SELECT id FROM clubs WHERE slug=?" [$slug])]
             (if (not (empty? $existing))
               (res-err "이미 사용 중인 slug입니다")
-              (let [$new {"id"          (str "club-" (now_ms))
+              (let [$new {"id"          (str "club-" (now-ms))
                           "slug"        $slug
                           "name"        $name
                           "description" (get $body "description")
                           "location"    (get $body "location")
                           "logo_url"    (get $body "logo_url")
                           "status"      "active"
-                          "created_at"  (now_iso)}]
+                          "created_at"  (now-iso)}]
                 (db-exec DB "INSERT INTO clubs (id,slug,name,description,location,logo_url,status,created_at) VALUES (?,?,?,?,?,?,?,?)"
                          [(get $new "id") (get $new "slug") (get $new "name") (get $new "description")
                           (get $new "location") (get $new "logo_url") (get $new "status") (get $new "created_at")])
@@ -67,7 +67,7 @@
                                  (admin? $uid)
                                  (= (get-club-id $uid) $club-id))]
               (if (and (not $is-super) (not $is-admin)) (res-403)
-                (let [$body (json_parse (server_req_body $req))]
+                (let [$body (json-parse (server-req-body $req))]
                   (db-exec DB "UPDATE clubs SET name=?, description=?, location=?, logo_url=? WHERE id=?"
                            [(or (get $body "name") (get $club "name"))
                             (or (get $body "description") (get $club "description"))
@@ -85,7 +85,7 @@
             $club (get-club-by-slug $slug)]
         (if (nil? $club) (res-404)
           (do
-            (db-exec DB "UPDATE clubs SET deleted_at=?, status='suspended' WHERE id=?" [(now_iso) (get $club "id")])
+            (db-exec DB "UPDATE clubs SET deleted_at=?, status='suspended' WHERE id=?" [(now-iso) (get $club "id")])
             (res-ok {"deleted" true})))))))
 
 ;; ── 클럽 통계 (/api/:slug/stats 별칭) ───────────────────────────────
@@ -99,7 +99,7 @@
           (let [$club-id (get $club "id")
                 $members    (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
                 $rides      (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
-                $this-month (str-slice (now_iso) 0 7)
+                $this-month (str-slice (now-iso) 0 7)
                 $paid       (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $this-month]))]
             (res-ok {"club_id"      $club-id
                      "member_count" $members
@@ -119,7 +119,7 @@
           (if (and (not $is-super) (not $is-admin)) (res-403)
             (let [$members    (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
                   $rides      (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
-                  $this-month (str-slice (now_iso) 0 7)
+                  $this-month (str-slice (now-iso) 0 7)
                   $paid       (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $this-month]))
                   $unpaid     (- $members $paid)]
               (res-ok {"club_id"      $club-id

@@ -42,11 +42,11 @@
       (if (nil? $club) (res-404)
         (if (and (not $is-super) (or (nil-or-empty? $uid) (not (admin? $uid)))) (res-403)
           (let [$club-id (get $club "id")
-                $body    (json_parse (server_req_body $req))
+                $body    (json-parse (server-req-body $req))
                 $name    (get $body "name")]
             (if (nil-or-empty? $name)
               (res-err "name 필수")
-              (let [$new {"id"              (str "m-" (now_ms))
+              (let [$new {"id"              (str "m-" (now-ms))
                           "club_id"         $club-id
                           "name"            $name
                           "phone"           (get $body "phone")
@@ -61,10 +61,10 @@
                           "level"           "ZEN-1"
                           "total_distance_km" 0
                           "ride_count"      0
-                          "join_date"       (now_iso)
+                          "join_date"       (now-iso)
                           "status"          "active"
                           "token"           (gen-token)
-                          "created_at"      (now_iso)}]
+                          "created_at"      (now-iso)}]
                 (db-exec DB "INSERT INTO members (id,club_id,name,phone,email,blood_type,emergency_name,emergency_phone,bike_model,bike_components,role,zen_points,level,total_distance_km,ride_count,join_date,status,token,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
                  [(get $new "id") (get $new "club_id") (get $new "name") (get $new "phone") (get $new "email")
                   (get $new "blood_type") (get $new "emergency_name") (get $new "emergency_phone")
@@ -89,7 +89,7 @@
               (let [$rows (db-query DB "SELECT * FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id $club-id])]
                 (if (empty? $rows) (res-404)
                   (let [$cur  (first $rows)
-                        $body (json_parse (server_req_body $req))]
+                        $body (json-parse (server-req-body $req))]
                     (db-exec DB "UPDATE members SET name=?, phone=?, email=?, blood_type=?, emergency_name=?, emergency_phone=?, bike_model=?, bike_components=? WHERE id=?"
                              [(or (get $body "name")            (get $cur "name"))
                               (or (get $body "phone")           (get $cur "phone"))
@@ -112,7 +112,7 @@
           $club   (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
         (if (or (nil-or-empty? $uid) (not (admin? $uid))) (res-403)
-          (let [$body (json_parse (server_req_body $req))
+          (let [$body (json-parse (server-req-body $req))
                 $role (get $body "role")]
             (if (nil-or-empty? $role)
               (res-err "role 필수: admin/treasurer/course_manager/member/associate")
@@ -133,7 +133,7 @@
           (let [$rows (db-query DB "SELECT id FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
             (if (empty? $rows) (res-404)
               (do
-                (db-exec DB "UPDATE members SET deleted_at=?, status='inactive' WHERE id=?" [(now_iso) $id])
+                (db-exec DB "UPDATE members SET deleted_at=?, status='inactive' WHERE id=?" [(now-iso) $id])
                 (res-ok {"deleted" true})))))))))
 
 ;; ── 내부: 라이딩 완료 후 ZEN 통계 갱신 ──────────────────────────

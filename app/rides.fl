@@ -33,12 +33,12 @@
       (if (nil? $club) (res-404)
         (if (nil-or-empty? $uid) (res-401)
           (let [$club-id (get $club "id")
-                $body    (json_parse (server_req_body $req))
+                $body    (json-parse (server-req-body $req))
                 $title   (get $body "title")
                 $sched   (get $body "scheduled_at")]
             (if (or (nil-or-empty? $title) (nil-or-empty? $sched))
               (res-err "title, scheduled_at 필수")
-              (let [$new {"id"             (str "ride-" (now_ms))
+              (let [$new {"id"             (str "ride-" (now-ms))
                           "club_id"        $club-id
                           "title"          $title
                           "organizer_id"   $uid
@@ -51,7 +51,7 @@
                           "capacity"       (or (get $body "capacity") 20)
                           "status"         "open"
                           "notes"          (get $body "notes")
-                          "created_at"     (now_iso)}]
+                          "created_at"     (now-iso)}]
                 (db-exec DB "INSERT INTO rides (id,club_id,title,organizer_id,course_id,scheduled_at,meet_lat,meet_lng,meet_point,checkin_radius,capacity,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
                [(get $new "id") (get $new "club_id") (get $new "title") (get $new "organizer_id")
                 (get $new "course_id") (get $new "scheduled_at") (get $new "meet_lat") (get $new "meet_lng")
@@ -73,7 +73,7 @@
                 $rows    (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id $club-id])]
             (if (empty? $rows) (res-404)
               (let [$cur  (first $rows)
-                    $body (json_parse (server_req_body $req))]
+                    $body (json-parse (server-req-body $req))]
                 (if (and (not (admin? $uid)) (not (= $uid (get $cur "organizer_id")))) (res-403)
                   (do
                     (db-exec DB "UPDATE rides SET title=?, scheduled_at=?, meet_point=?, meet_lat=?, meet_lng=?, capacity=?, status=?, notes=? WHERE id=?"
@@ -103,7 +103,7 @@
               (let [$cur (first $rows)]
                 (if (and (not (admin? $uid)) (not (= $uid (get $cur "organizer_id")))) (res-403)
                   (do
-                    (db-exec DB "UPDATE rides SET deleted_at=?, status='cancelled' WHERE id=?" [(now_iso) $id])
+                    (db-exec DB "UPDATE rides SET deleted_at=?, status='cancelled' WHERE id=?" [(now-iso) $id])
                     (res-ok {"deleted" true})))))))))))
 
 ;; ── 참가 신청 (대기열 자동) ──────────────────────────────────────
@@ -128,13 +128,13 @@
                         $status    (if (< $confirmed $capacity) "confirmed" "waitlist")
                         $mrows     (db-query DB "SELECT name FROM members WHERE id=?" [$uid])
                         $mname     (if (empty? $mrows) "" (get (first $mrows) "name"))
-                        $new       {"id"          (str "rp-" (now_ms))
+                        $new       {"id"          (str "rp-" (now-ms))
                                     "club_id"     $club-id
                                     "ride_id"     $ride-id
                                     "member_id"   $uid
                                     "member_name" $mname
                                     "status"      $status
-                                    "joined_at"   (now_iso)}]
+                                    "joined_at"   (now-iso)}]
                     (db-exec DB "INSERT INTO ride_participants (id,club_id,ride_id,member_id,member_name,status,joined_at) VALUES (?,?,?,?,?,?,?)"
                 [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
                  (get $new "member_name") (get $new "status") (get $new "joined_at")])
@@ -154,7 +154,7 @@
           (let [$rows (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND member_id=? AND deleted_at IS NULL" [$ride-id $uid])]
             (if (empty? $rows) (res-404)
               (let [$p (first $rows)]
-                (db-exec DB "UPDATE ride_participants SET deleted_at=?, status='cancelled' WHERE id=?" [(now_iso) (get $p "id")])
+                (db-exec DB "UPDATE ride_participants SET deleted_at=?, status='cancelled' WHERE id=?" [(now-iso) (get $p "id")])
                 (when (= (get $p "status") "confirmed")
                   (let [$wait (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND status='waitlist' AND deleted_at IS NULL ORDER BY joined_at ASC LIMIT 1" [$ride-id])]
                     (when (not (empty? $wait))
@@ -186,7 +186,7 @@
                 $ride-rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$ride-id $club-id])]
             (if (empty? $ride-rows) (res-404)
               (let [$ride     (first $ride-rows)
-                    $body     (json_parse (server_req_body $req))
+                    $body     (json-parse (server-req-body $req))
                     $distance (or (get $body "distance_km") 0)]
                 (if (and (not (admin? $uid)) (not (= $uid (get $ride "organizer_id")))) (res-403)
                   (let [$parts (db-query DB "SELECT member_id FROM ride_participants WHERE ride_id=? AND status='confirmed' AND deleted_at IS NULL" [$ride-id])]

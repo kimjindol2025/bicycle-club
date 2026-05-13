@@ -1,112 +1,144 @@
-;; GET /api/posts
-(server-get "/api/posts"
+;; ── 게시글 목록 ──────────────────────────────────────────────────
+(server-get "/api/:slug/posts"
   (fn [$req]
-    (let [$category (get (get $req "query") "category")
-          $sql      (if (nil-or-empty? $category)
-                      "SELECT * FROM posts WHERE deleted_at IS NULL ORDER BY pinned DESC, created_at DESC"
-                      "SELECT * FROM posts WHERE category=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC")
-          $params   (if (nil-or-empty? $category) [] [$category])
-          $rows     (db-query DB $sql $params)]
-      (res-ok $rows))))
+    (let [$slug     (get (get $req "params") "slug")
+          $category (get (get $req "query") "category")
+          $club     (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$club-id (get $club "id")
+              $sql     (if (nil-or-empty? $category)
+                         "SELECT * FROM posts WHERE club_id=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC"
+                         "SELECT * FROM posts WHERE club_id=? AND category=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC")
+              $params  (if (nil-or-empty? $category) [$club-id] [$club-id $category])
+              $rows    (db-query DB $sql $params)]
+          (res-ok $rows))))))
 
-;; GET /api/posts/:id
-(server-get "/api/posts/:id"
+;; ── 게시글 상세 ──────────────────────────────────────────────────
+(server-get "/api/:slug/posts/:id"
   (fn [$req]
-    (let [$id      (get (get $req "params") "id")
-          $rows    (db-query DB "SELECT * FROM posts WHERE id=? AND deleted_at IS NULL" [$id])
-          $comments (db-query DB "SELECT * FROM comments WHERE post_id=? AND deleted_at IS NULL ORDER BY created_at ASC" [$id])]
-      (if (empty? $rows) (res-404)
-        (res-ok (assoc (first $rows) "comments" $comments))))))
-
-;; POST /api/posts
-(server-post "/api/posts"
-  (fn [$req]
-    (let [$uid (get-uid $req)]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$body     (json_parse (server_req_body $req))
-              $title    (get $body "title")
-              $content  (get $body "content")
-              $category (or (get $body "category") "free")
-              $pinned   (if (and (admin? $uid) (= (get $body "pinned") true)) 1 0)]
-          (if (nil-or-empty? $title)
-            (res-err "title 필수")
-            (let [$new {"id"         (str "post-" (now_ms))
-                        "category"   $category
-                        "title"      $title
-                        "content"    $content
-                        "author_id"  $uid
-                        "pinned"     $pinned
-                        "created_at" (now_iso)
-                        "updated_at" (now_iso)}]
-              (db-exec DB "INSERT INTO posts (id,category,title,content,author_id,pinned,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)"
-                       [(get $new "id") (get $new "category") (get $new "title") (get $new "content")
-                        (get $new "author_id") (get $new "pinned") (get $new "created_at") (get $new "updated_at")])
-              (res-ok $new))))))))
-
-;; PUT /api/posts/:id
-(server-put "/api/posts/:id"
-  (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM posts WHERE id=? AND deleted_at IS NULL" [$id])]
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$rows     (db-query DB "SELECT * FROM posts WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])
+              $comments (db-query DB "SELECT * FROM comments WHERE post_id=? AND deleted_at IS NULL ORDER BY created_at ASC" [$id])]
           (if (empty? $rows) (res-404)
-            (let [$cur (first $rows)]
-              (if (and (not (admin? $uid)) (not (= $uid (get $cur "author_id")))) (res-403)
-                (let [$body (json_parse (server_req_body $req))]
-                  (db-exec DB "UPDATE posts SET title=?, content=?, updated_at=? WHERE id=?"
-                           [(or (get $body "title") (get $cur "title"))
-                            (or (get $body "content") (get $cur "content"))
-                            (now_iso)
-                            $id])
-                  (res-ok {"id" $id "updated" true}))))))))))
+            (res-ok {"post" (first $rows) "comments" $comments})))))))
 
-;; DELETE /api/posts/:id
-(server-delete "/api/posts/:id"
+;; ── 게시글 등록 ──────────────────────────────────────────────────
+(server-post "/api/:slug/posts"
   (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM posts WHERE id=? AND deleted_at IS NULL" [$id])]
-          (if (empty? $rows) (res-404)
-            (let [$cur (first $rows)]
-              (if (and (not (admin? $uid)) (not (= $uid (get $cur "author_id")))) (res-403)
-                (do
-                  (db-exec DB "UPDATE posts SET deleted_at=? WHERE id=?" [(now_iso) $id])
-                  (res-ok {"deleted" true}))))))))))
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id  (get $club "id")
+                $body     (json-parse (server-req-body $req))
+                $title    (get $body "title")
+                $content  (get $body "content")
+                $category (or (get $body "category") "free")
+                $pinned   (if (and (admin? $uid) (= (get $body "pinned") true)) 1 0)]
+            (if (nil-or-empty? $title)
+              (res-err "title 필수")
+              (let [$new {"id"         (str "post-" (now-ms))
+                          "club_id"    $club-id
+                          "category"   $category
+                          "title"      $title
+                          "content"    $content
+                          "author_id"  $uid
+                          "pinned"     $pinned
+                          "created_at" (now-iso)
+                          "updated_at" (now-iso)}]
+                (db-exec DB "INSERT INTO posts (id,club_id,category,title,content,author_id,pinned,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)"
+                         [(get $new "id") (get $new "club_id") (get $new "category") (get $new "title")
+                          (get $new "content") (get $new "author_id") (get $new "pinned")
+                          (get $new "created_at") (get $new "updated_at")])
+                (res-ok $new)))))))))
 
-;; POST /api/posts/:id/comments
-(server-post "/api/posts/:id/comments"
+;; ── 게시글 수정 ──────────────────────────────────────────────────
+(server-put "/api/:slug/posts/:id"
   (fn [$req]
-    (let [$uid     (get-uid $req)
-          $post-id (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$post-rows (db-query DB "SELECT id FROM posts WHERE id=? AND deleted_at IS NULL" [$post-id])]
-          (if (empty? $post-rows) (res-404)
-            (let [$body    (json_parse (server_req_body $req))
-                  $content (get $body "content")]
-              (if (nil-or-empty? $content)
-                (res-err "content 필수")
-                (let [$new {"id"         (str "cmt-" (now_ms))
-                            "post_id"    $post-id
-                            "author_id"  $uid
-                            "content"    $content
-                            "created_at" (now_iso)}]
-                  (db-exec DB "INSERT INTO comments (id,post_id,author_id,content,created_at) VALUES (?,?,?,?,?)"
-                           [(get $new "id") (get $new "post_id") (get $new "author_id")
-                            (get $new "content") (get $new "created_at")])
-                  (res-ok $new))))))))))
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM posts WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (let [$cur  (first $rows)
+                    $body (json-parse (server-req-body $req))]
+                (if (and (not (admin? $uid)) (not (= $uid (get $cur "author_id")))) (res-403)
+                  (do
+                    (db-exec DB "UPDATE posts SET title=?, content=?, updated_at=? WHERE id=?"
+                             [(or (get $body "title")   (get $cur "title"))
+                              (or (get $body "content") (get $cur "content"))
+                              (now-iso)
+                              $id])
+                    (res-ok {"id" $id "updated" true})))))))))))
 
-;; DELETE /api/comments/:id
-(server-delete "/api/comments/:id"
+;; ── 게시글 삭제 ──────────────────────────────────────────────────
+(server-delete "/api/:slug/posts/:id"
   (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM comments WHERE id=? AND deleted_at IS NULL" [$id])]
-          (if (empty? $rows) (res-404)
-            (let [$cmt (first $rows)]
-              (if (and (not (admin? $uid)) (not (= $uid (get $cmt "author_id")))) (res-403)
-                (do
-                  (db-exec DB "UPDATE comments SET deleted_at=? WHERE id=?" [(now_iso) $id])
-                  (res-ok {"deleted" true}))))))))))
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM posts WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (let [$cur (first $rows)]
+                (if (and (not (admin? $uid)) (not (= $uid (get $cur "author_id")))) (res-403)
+                  (do
+                    (db-exec DB "UPDATE posts SET deleted_at=? WHERE id=?" [(now-iso) $id])
+                    (res-ok {"deleted" true})))))))))))
+
+;; ── 댓글 등록 ────────────────────────────────────────────────────
+(server-post "/api/:slug/posts/:id/comments"
+  (fn [$req]
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $post-id (get $params "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$post-rows (db-query DB "SELECT id FROM posts WHERE id=? AND club_id=? AND deleted_at IS NULL" [$post-id (get $club "id")])]
+            (if (empty? $post-rows) (res-404)
+              (let [$body    (json-parse (server-req-body $req))
+                    $content (get $body "content")]
+                (if (nil-or-empty? $content)
+                  (res-err "content 필수")
+                  (let [$new {"id"         (str "cmt-" (now-ms))
+                              "club_id"    (get $club "id")
+                              "post_id"    $post-id
+                              "author_id"  $uid
+                              "content"    $content
+                              "created_at" (now-iso)}]
+                    (db-exec DB "INSERT INTO comments (id,club_id,post_id,author_id,content,created_at) VALUES (?,?,?,?,?,?)"
+                             [(get $new "id") (get $new "club_id") (get $new "post_id")
+                              (get $new "author_id") (get $new "content") (get $new "created_at")])
+                    (res-ok $new)))))))))))
+
+;; ── 댓글 삭제 ────────────────────────────────────────────────────
+(server-delete "/api/:slug/comments/:id"
+  (fn [$req]
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM comments WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (let [$cmt (first $rows)]
+                (if (and (not (admin? $uid)) (not (= $uid (get $cmt "author_id")))) (res-403)
+                  (do
+                    (db-exec DB "UPDATE comments SET deleted_at=? WHERE id=?" [(now-iso) $id])
+                    (res-ok {"deleted" true})))))))))))
