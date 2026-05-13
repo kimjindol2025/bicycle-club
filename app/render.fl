@@ -260,7 +260,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                 "<form method='POST' action='/action/login'>"
                 "<input type='hidden' name='slug' value='" $slug "'>"
                 "<input name='name' placeholder='이름' required />"
-                "<input name='phone' placeholder='전화번호 (선택)' />"
+                "<input name='phone' placeholder='전화번호' required />"
                 "<button type='submit' class='btn btn-p btn-w'>로그인</button></form>"
                 "<div style='margin-top:10px;text-align:center'>"
                 "<a href='/join-form?slug=" $slug "' style='color:#58a6ff;font-size:13px'>가입 신청하기 →</a></div>")

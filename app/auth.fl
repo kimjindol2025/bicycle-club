@@ -95,26 +95,32 @@
           $slug  (get $body "club_slug")
           $name  (get $body "name")
           $phone (get $body "phone")]
-      (if (or (nil-or-empty? $slug) (nil-or-empty? $name))
-        (res-err "club_slug, name 필수")
+      (if (or (nil-or-empty? $slug) (nil-or-empty? $name) (nil-or-empty? $phone))
+        (res-err "club_slug, name, phone 필수")
         (let [$club (get-club-by-slug $slug)]
           (if (nil? $club)
             (server-status 404 {"ok" false "error" "동호회를 찾을 수 없습니다"})
-            (let [$rows (db-query DB "SELECT * FROM members WHERE club_id=? AND name=? AND status='active' AND deleted_at IS NULL"
-                                  [(get $club "id") $name])
+            (let [$rows   (db-query DB "SELECT * FROM members WHERE club_id=? AND name=? AND status='active' AND deleted_at IS NULL"
+                                    [(get $club "id") $name])
                   $member (first $rows)]
               (if (nil? $member)
                 (server-status 401 {"ok" false "error" "등록된 회원이 아닙니다"})
-                (let [$token (gen-token)]
-                  (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
-                  (res-ok {"token"  $token
-                           "member" {"id"    (get $member "id")
-                                     "name"  (get $member "name")
-                                     "role"  (get $member "role")
-                                     "level" (get $member "level")}
-                           "club"   {"id"   (get $club "id")
-                                     "name" (get $club "name")
-                                     "slug" (get $club "slug")}}))))))))))
+                ;; phone이 DB에 있으면 일치 검증, 없으면 이번 입력값을 등록
+                (if (and (not (nil-or-empty? (get $member "phone")))
+                         (not (= (get $member "phone") $phone)))
+                  (server-status 401 {"ok" false "error" "전화번호가 일치하지 않습니다"})
+                  (let [$token (gen-token)]
+                    (if (nil-or-empty? (get $member "phone"))
+                      (db-exec DB "UPDATE members SET token=?, phone=? WHERE id=?" [$token $phone (get $member "id")])
+                      (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")]))
+                    (res-ok {"token"  $token
+                             "member" {"id"    (get $member "id")
+                                       "name"  (get $member "name")
+                                       "role"  (get $member "role")
+                                       "level" (get $member "level")}
+                             "club"   {"id"   (get $club "id")
+                                       "name" (get $club "name")
+                                       "slug" (get $club "slug")}})))))))))))
 
 ;; ── 내 정보 ──────────────────────────────────────────────────────
 (server-get "/api/auth/me"
