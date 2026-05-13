@@ -1,95 +1,149 @@
-;; GET /api/members
-(server-get "/api/members"
+;; ── 랭킹 (ZEN 포인트 순) — :id 라우트보다 먼저 등록 필수 ──────────
+(server-get "/api/:slug/members/leaderboard"
   (fn [$req]
-    (let [$uid (get-uid $req)]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$role (get-role $uid)
-              $rows (if (= $role "admin")
-                (db-query DB "SELECT * FROM members WHERE deleted_at IS NULL ORDER BY created_at DESC" [])
-                (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$uid]))]
+    (let [$slug  (get (get $req "params") "slug")
+          $club  (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$rows (db-query DB "SELECT id, name, level, zen_points, total_distance_km, ride_count FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL ORDER BY zen_points DESC LIMIT 30" [(get $club "id")])]
           (res-ok $rows))))))
 
-;; GET /api/members/leaderboard
-(server-get "/api/members/leaderboard"
-  (fn [$req]
-    (let [$rows (db-query DB "SELECT id, name, level, total_distance_km, ride_count FROM members WHERE status='active' AND deleted_at IS NULL ORDER BY total_distance_km DESC LIMIT 20" [])]
-      (res-ok $rows))))
-
-;; GET /api/members/:id
-(server-get "/api/members/:id"
+;; ── 회원 목록 ─────────────────────────────────────────────────────
+(server-get "/api/:slug/members"
   (fn [$req]
     (let [$uid  (get-uid $req)
-          $id   (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$id])]
-          (if (empty? $rows) (res-404)
-            (res-ok (first $rows))))))))
+          $slug (get (get $req "params") "slug")
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (and (nil-or-empty? $uid) (not (superadmin? $req))) (res-401)
+          (let [$club-id (get $club "id")
+                $rows    (db-query DB "SELECT id, name, phone, email, blood_type, bike_model, role, level, zen_points, total_distance_km, ride_count, join_date, status, created_at FROM members WHERE club_id=? AND deleted_at IS NULL ORDER BY zen_points DESC" [$club-id])]
+            (res-ok $rows)))))))
 
-;; POST /api/members — admin 전용
-(server-post "/api/members"
+;; ── 회원 상세 ─────────────────────────────────────────────────────
+(server-get "/api/:slug/members/:id"
   (fn [$req]
-    (let [$uid (get-uid $req)]
-      (if (nil-or-empty? $uid) (res-401)
-        (if (not (admin? $uid)) (res-403)
-          (let [$body  (json_parse (server_req_body $req))
-                $name  (get $body "name")
-                $phone (get $body "phone")
-                $email (get $body "email")
-                $role  (or (get $body "role") "member")]
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $id      (get $params "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+            (if (empty? $rows) (res-404) (res-ok (first $rows)))))))))
+
+;; ── 회원 등록 (어드민 or 슈퍼어드민) ─────────────────────────────────
+(server-post "/api/:slug/members"
+  (fn [$req]
+    (let [$slug    (get (get $req "params") "slug")
+          $uid     (get-uid $req)
+          $is-super (superadmin? $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (and (not $is-super) (or (nil-or-empty? $uid) (not (admin? $uid)))) (res-403)
+          (let [$club-id (get $club "id")
+                $body    (json_parse (server_req_body $req))
+                $name    (get $body "name")]
             (if (nil-or-empty? $name)
               (res-err "name 필수")
-              (let [$new {"id"         (str "m-" (now_ms))
-                          "name"       $name
-                          "phone"      $phone
-                          "email"      $email
-                          "role"       $role
-                          "level"      "bronze"
+              (let [$new {"id"              (str "m-" (now_ms))
+                          "club_id"         $club-id
+                          "name"            $name
+                          "phone"           (get $body "phone")
+                          "email"           (get $body "email")
+                          "blood_type"      (get $body "blood_type")
+                          "emergency_name"  (get $body "emergency_name")
+                          "emergency_phone" (get $body "emergency_phone")
+                          "bike_model"      (get $body "bike_model")
+                          "bike_components" (get $body "bike_components")
+                          "role"            (or (get $body "role") "member")
+                          "zen_points"      0
+                          "level"           "ZEN-1"
                           "total_distance_km" 0
-                          "ride_count" 0
-                          "join_date"  (now_iso)
-                          "status"     "active"
-                          "token"      (gen-token)
-                          "created_at" (now_iso)}]
-                (db-insert DB "members" $new)
+                          "ride_count"      0
+                          "join_date"       (now_iso)
+                          "status"          "active"
+                          "token"           (gen-token)
+                          "created_at"      (now_iso)}]
+                (db-exec DB "INSERT INTO members (id,club_id,name,phone,email,blood_type,emergency_name,emergency_phone,bike_model,bike_components,role,zen_points,level,total_distance_km,ride_count,join_date,status,token,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                 [(get $new "id") (get $new "club_id") (get $new "name") (get $new "phone") (get $new "email")
+                  (get $new "blood_type") (get $new "emergency_name") (get $new "emergency_phone")
+                  (get $new "bike_model") (get $new "bike_components") (get $new "role")
+                  (get $new "zen_points") (get $new "level") (get $new "total_distance_km")
+                  (get $new "ride_count") (get $new "join_date") (get $new "status")
+                  (get $new "token") (get $new "created_at")])
                 (res-ok $new)))))))))
 
-;; PUT /api/members/:id — admin or self
-(server-put "/api/members/:id"
+;; ── 회원 정보 수정 ────────────────────────────────────────────────
+(server-put "/api/:slug/members/:id"
   (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (if (and (not (admin? $uid)) (not (= $uid $id))) (res-403)
-          (let [$body (json_parse (server_req_body $req))
-                $rows (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$id])]
-            (if (empty? $rows) (res-404)
-              (let [$cur (first $rows)
-                    $name  (or (get $body "name")  (get $cur "name"))
-                    $phone (or (get $body "phone") (get $cur "phone"))
-                    $email (or (get $body "email") (get $cur "email"))]
-                (db-exec DB "UPDATE members SET name=?, phone=?, email=? WHERE id=?" [$name $phone $email $id])
-                (res-ok {"id" $id "name" $name "phone" $phone "email" $email})))))))))
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")]
+            (if (and (not (admin? $uid)) (not (= $uid $id))) (res-403)
+              (let [$rows (db-query DB "SELECT * FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id $club-id])]
+                (if (empty? $rows) (res-404)
+                  (let [$cur  (first $rows)
+                        $body (json_parse (server_req_body $req))]
+                    (db-exec DB "UPDATE members SET name=?, phone=?, email=?, blood_type=?, emergency_name=?, emergency_phone=?, bike_model=?, bike_components=? WHERE id=?"
+                             [(or (get $body "name")            (get $cur "name"))
+                              (or (get $body "phone")           (get $cur "phone"))
+                              (or (get $body "email")           (get $cur "email"))
+                              (or (get $body "blood_type")      (get $cur "blood_type"))
+                              (or (get $body "emergency_name")  (get $cur "emergency_name"))
+                              (or (get $body "emergency_phone") (get $cur "emergency_phone"))
+                              (or (get $body "bike_model")      (get $cur "bike_model"))
+                              (or (get $body "bike_components") (get $cur "bike_components"))
+                              $id])
+                    (res-ok {"id" $id "updated" true})))))))))))
 
-;; DELETE /api/members/:id — admin 전용 (soft delete)
-(server-delete "/api/members/:id"
+;; ── 회원 역할 변경 (어드민 전용) ──────────────────────────────────
+(server-put "/api/:slug/members/:id/role"
   (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (if (not (admin? $uid)) (res-403)
-          (let [$rows (db-query DB "SELECT id FROM members WHERE id=? AND deleted_at IS NULL" [$id])]
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (or (nil-or-empty? $uid) (not (admin? $uid))) (res-403)
+          (let [$body (json_parse (server_req_body $req))
+                $role (get $body "role")]
+            (if (nil-or-empty? $role)
+              (res-err "role 필수: admin/treasurer/course_manager/member/associate")
+              (do
+                (db-exec DB "UPDATE members SET role=? WHERE id=? AND club_id=?" [$role $id (get $club "id")])
+                (res-ok {"id" $id "role" $role})))))))))
+
+;; ── 회원 탈퇴/정지 (어드민) ──────────────────────────────────────
+(server-delete "/api/:slug/members/:id"
+  (fn [$req]
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (or (nil-or-empty? $uid) (not (admin? $uid))) (res-403)
+          (let [$rows (db-query DB "SELECT id FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
             (if (empty? $rows) (res-404)
               (do
                 (db-exec DB "UPDATE members SET deleted_at=?, status='inactive' WHERE id=?" [(now_iso) $id])
                 (res-ok {"deleted" true})))))))))
 
-;; 내부 함수: 라이딩 완료 후 회원 통계 갱신
+;; ── 내부: 라이딩 완료 후 ZEN 통계 갱신 ──────────────────────────
 (defn update-member-stats [$member-id $distance-km]
   (let [$rows (db-query DB "SELECT total_distance_km, ride_count FROM members WHERE id=?" [$member-id])
         $cur  (first $rows)]
     (when (not (nil? $cur))
-      (let [$new-dist  (+ (or (get $cur "total_distance_km") 0) $distance-km)
-            $new-count (+ (or (get $cur "ride_count") 0) 1)
-            $new-level (calc-tier $new-dist)]
-        (db-exec DB "UPDATE members SET total_distance_km=?, ride_count=?, level=? WHERE id=?"
-                 [$new-dist $new-count $new-level $member-id])))))
+      (let [$new-dist   (+ (or (get $cur "total_distance_km") 0) $distance-km)
+            $new-count  (+ (or (get $cur "ride_count") 0) 1)
+            $new-points (calc-zen-points $new-count $new-dist "")
+            $new-level  (calc-zen-level $new-points)]
+        (db-exec DB "UPDATE members SET total_distance_km=?, ride_count=?, zen_points=?, level=? WHERE id=?"
+                 [$new-dist $new-count $new-points $new-level $member-id])))))

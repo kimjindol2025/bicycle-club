@@ -1,0 +1,100 @@
+;; Haversine 공식: 두 좌표 간 거리(m) 계산
+;; 평면 거리 근사 (m단위, 수km 이내 충분)
+(defn haversine [$lat1 $lng1 $lat2 $lng2]
+  (let [$dlat (* (- $lat2 $lat1) 111320)
+        $dlng (* (- $lng2 $lng1) 111320)
+        $cos  0.73]
+    (sqrt (+ (* $dlat $dlat) (* (* $dlng $cos) (* $dlng $cos))))))
+
+;; ── GPS 체크인 (자동 출석) ────────────────────────────────────────
+(server-post "/api/:slug/rides/:id/checkin"
+  (fn [$req]
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $ride-id (get $params "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id  (get $club "id")
+                $body     (json_parse (server_req_body $req))
+                $lat      (get $body "lat")
+                $lng      (get $body "lng")
+                $ride-rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$ride-id $club-id])]
+            (if (empty? $ride-rows) (res-404)
+              (let [$ride        (first $ride-rows)
+                    $meet-lat    (get $ride "meet_lat")
+                    $meet-lng    (get $ride "meet_lng")
+                    $radius      (or (get $ride "checkin_radius") 200)
+                    ;; 이미 체크인했는지 확인
+                    $already     (db-query DB "SELECT id FROM attendance_checks WHERE ride_id=? AND member_id=?" [$ride-id $uid])]
+                (if (not (empty? $already))
+                  (res-err "이미 출석 처리되었습니다")
+                  (let [$distance    (if (and (not (nil? $meet-lat)) (not (nil? $meet-lng)) (not (nil? $lat)) (not (nil? $lng)))
+                                       (haversine $lat $lng $meet-lat $meet-lng)
+                                       nil)
+                        $auto-checked (if (and (not (nil? $distance)) (<= $distance $radius)) 1 0)
+                        $new         {"id"           (str "att-" (now_ms))
+                                      "club_id"      $club-id
+                                      "ride_id"      $ride-id
+                                      "member_id"    $uid
+                                      "lat"          $lat
+                                      "lng"          $lng
+                                      "distance_m"   $distance
+                                      "auto_checked" $auto-checked
+                                      "checked_at"   (now_iso)}]
+                    (db-exec DB "INSERT INTO attendance_checks (id,club_id,ride_id,member_id,lat,lng,distance_m,auto_checked,checked_at) VALUES (?,?,?,?,?,?,?,?,?)"
+               [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
+                (get $new "lat") (get $new "lng") (get $new "distance_m") (get $new "auto_checked") (get $new "checked_at")])
+                    (res-ok {"auto_checked" (= $auto-checked 1)
+                             "distance_m"   $distance
+                             "radius_m"     $radius
+                             "message"      (if (= $auto-checked 1) "✅ 자동 출석 완료" "📍 위치 기록 (수동 확인 필요)")})))))))))))
+
+;; ── 출석부 조회 ──────────────────────────────────────────────────
+(server-get "/api/:slug/rides/:id/attendance"
+  (fn [$req]
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $ride-id (get $params "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $checks  (db-query DB "SELECT a.*, m.name as member_name FROM attendance_checks a LEFT JOIN members m ON m.id=a.member_id WHERE a.ride_id=? AND a.club_id=? ORDER BY a.checked_at ASC" [$ride-id $club-id])
+                $auto    (filter (fn [$c] (= (get $c "auto_checked") 1)) $checks)
+                $manual  (filter (fn [$c] (= (get $c "auto_checked") 0)) $checks)]
+            (res-ok {"total"        (count $checks)
+                     "auto_count"   (count $auto)
+                     "manual_count" (count $manual)
+                     "checks"       $checks})))))))
+
+;; ── 수동 출석 처리 (어드민) ──────────────────────────────────────
+(server-post "/api/:slug/rides/:id/attendance/manual"
+  (fn [$req]
+    (let [$params    (get $req "params")
+          $slug      (get $params "slug")
+          $ride-id   (get $params "id")
+          $uid       (get-uid $req)
+          $club      (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (or (nil-or-empty? $uid) (not (admin? $uid))) (res-403)
+          (let [$club-id   (get $club "id")
+                $body      (json_parse (server_req_body $req))
+                $member-id (get $body "member_id")]
+            (if (nil-or-empty? $member-id)
+              (res-err "member_id 필수")
+              (let [$new {"id"           (str "att-" (now_ms))
+                          "club_id"      $club-id
+                          "ride_id"      $ride-id
+                          "member_id"    $member-id
+                          "lat"          nil
+                          "lng"          nil
+                          "distance_m"   nil
+                          "auto_checked" 0
+                          "checked_at"   (now_iso)}]
+                (db-exec DB "INSERT INTO attendance_checks (id,club_id,ride_id,member_id,lat,lng,distance_m,auto_checked,checked_at) VALUES (?,?,?,?,?,?,?,?,?)"
+               [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
+                (get $new "lat") (get $new "lng") (get $new "distance_m") (get $new "auto_checked") (get $new "checked_at")])
+                (res-ok {"manual" true "member_id" $member-id})))))))))

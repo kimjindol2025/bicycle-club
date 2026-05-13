@@ -26,7 +26,9 @@
                            "event_type" $event-type
                            "payload"    (if (= (type $payload) "string") $payload (json_stringify $payload))
                            "logged_at"  (now_iso)}]
-          (db-insert DB "activity_logs" $new)
+          (db-exec DB "INSERT INTO activity_logs (id,ride_id,member_id,event_type,payload,logged_at) VALUES (?,?,?,?,?,?)"
+                   [(get $new "id") (get $new "ride_id") (get $new "member_id")
+                    (get $new "event_type") (get $new "payload") (get $new "logged_at")])
           (res-ok $new))))))
 
 ;; GET /api/photos
@@ -60,7 +62,9 @@
                         "caption"     $caption
                         "exif_data"   $exif
                         "created_at"  (now_iso)}]
-              (db-insert DB "photos" $new)
+              (db-exec DB "INSERT INTO photos (id,ride_id,uploader_id,url,caption,exif_data,created_at) VALUES (?,?,?,?,?,?,?)"
+                       [(get $new "id") (get $new "ride_id") (get $new "uploader_id")
+                        (get $new "url") (get $new "caption") (get $new "exif_data") (get $new "created_at")])
               (res-ok $new))))))))
 
 ;; DELETE /api/photos/:id

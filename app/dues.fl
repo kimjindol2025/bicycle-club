@@ -1,0 +1,138 @@
+;; ── 월회비 현황 ───────────────────────────────────────────────────
+(server-get "/api/:slug/dues"
+  (fn [$req]
+    (let [$slug  (get (get $req "params") "slug")
+          $uid   (get-uid $req)
+          $club  (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $month   (or (get (get $req "query") "month") (str-slice (now_iso) 0 7))
+                $members (db-query DB "SELECT id, name FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL ORDER BY name" [$club-id])
+                $paid    (db-query DB "SELECT * FROM dues_payments WHERE club_id=? AND year_month=?" [$club-id $month])]
+            (let [$paid-ids (map (fn [$p] (get $p "member_id")) $paid)
+                  $result   (map (fn [$m]
+                    (let [$p (first (filter (fn [$dp] (= (get $dp "member_id") (get $m "id"))) $paid))]
+                      (assoc $m
+                             "status"  (if (nil? $p) "unpaid" (get $p "status"))
+                             "amount"  (if (nil? $p) 0 (get $p "amount"))
+                             "paid_at" (if (nil? $p) nil (get $p "paid_at"))))) $members)]
+              (res-ok {"month" $month "members" $result}))))))))
+
+;; ── 미납자 목록 ──────────────────────────────────────────────────
+(server-get "/api/:slug/dues/unpaid"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (or (nil-or-empty? $uid) (not (treasurer? $uid))) (res-403)
+          (let [$club-id (get $club "id")
+                $month   (or (get (get $req "query") "month") (str-slice (now_iso) 0 7))
+                $members (db-query DB "SELECT id, name, phone FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id])
+                $paid    (db-query DB "SELECT member_id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $month])
+                $paid-ids (map (fn [$p] (get $p "member_id")) $paid)
+                $unpaid  (filter (fn [$m] (not (includes-item $paid-ids (get $m "id")))) $members)]
+            (res-ok {"month" $month "unpaid_count" (count $unpaid) "members" $unpaid})))))))
+
+;; ── 회비 납부 기록 (재무 전용, Append-only) ──────────────────────
+(server-post "/api/:slug/dues"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (or (nil-or-empty? $uid) (not (treasurer? $uid))) (res-403)
+          (let [$club-id   (get $club "id")
+                $body      (json_parse (server_req_body $req))
+                $member-id (get $body "member_id")
+                $amount    (or (get $body "amount") 0)
+                $month     (or (get $body "year_month") (str-slice (now_iso) 0 7))
+                $status    (or (get $body "status") "paid")
+                $note      (get $body "note")]
+            (if (nil-or-empty? $member-id)
+              (res-err "member_id 필수")
+              (let [$new {"id"         (str "dues-" (now_ms))
+                          "club_id"    $club-id
+                          "member_id"  $member-id
+                          "year_month" $month
+                          "amount"     $amount
+                          "status"     $status
+                          "paid_at"    (if (= $status "paid") (now_iso) nil)
+                          "note"       $note
+                          "created_at" (now_iso)}]
+                (db-exec DB "INSERT INTO dues_payments (id,club_id,member_id,year_month,amount,status,paid_at,note,created_at) VALUES (?,?,?,?,?,?,?,?,?)"
+               [(get $new "id") (get $new "club_id") (get $new "member_id") (get $new "year_month")
+                (get $new "amount") (get $new "status") (get $new "paid_at") (get $new "note") (get $new "created_at")])
+                (res-ok $new)))))))))
+
+;; ── 지출 내역 조회 ────────────────────────────────────────────────
+(server-get "/api/:slug/expenses"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $month   (get (get $req "query") "month")
+                $sql     (if (nil-or-empty? $month)
+                           "SELECT * FROM expenses WHERE club_id=? AND deleted_at IS NULL ORDER BY created_at DESC"
+                           "SELECT * FROM expenses WHERE club_id=? AND year_month=? AND deleted_at IS NULL ORDER BY created_at DESC")
+                $params  (if (nil-or-empty? $month) [$club-id] [$club-id $month])
+                $rows    (db-query DB $sql $params)]
+            (res-ok $rows)))))))
+
+;; ── 지출 등록 (재무 전용) ─────────────────────────────────────────
+(server-post "/api/:slug/expenses"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (or (nil-or-empty? $uid) (not (treasurer? $uid))) (res-403)
+          (let [$club-id  (get $club "id")
+                $body     (json_parse (server_req_body $req))
+                $category (get $body "category")
+                $amount   (or (get $body "amount") 0)]
+            (if (nil-or-empty? $category)
+              (res-err "category 필수: 식대/보급/정비/장비/기타")
+              (let [$new {"id"          (str "exp-" (now_ms))
+                          "club_id"     $club-id
+                          "category"    $category
+                          "amount"      $amount
+                          "description" (get $body "description")
+                          "receipt_url" (get $body "receipt_url")
+                          "recorded_by" $uid
+                          "ride_id"     (get $body "ride_id")
+                          "year_month"  (or (get $body "year_month") (str-slice (now_iso) 0 7))
+                          "created_at"  (now_iso)}]
+                (db-exec DB "INSERT INTO expenses (id,club_id,category,amount,description,receipt_url,recorded_by,ride_id,year_month,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+               [(get $new "id") (get $new "club_id") (get $new "category") (get $new "amount")
+                (get $new "description") (get $new "receipt_url") (get $new "recorded_by")
+                (get $new "ride_id") (get $new "year_month") (get $new "created_at")])
+                (res-ok $new)))))))))
+
+;; ── 월 정산 요약 ──────────────────────────────────────────────────
+(server-get "/api/:slug/finance/summary"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $month   (or (get (get $req "query") "month") (str-slice (now_iso) 0 7))
+                $income  (db-query DB "SELECT SUM(amount) as total FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $month])
+                $expense (db-query DB "SELECT SUM(amount) as total FROM expenses WHERE club_id=? AND year_month=? AND deleted_at IS NULL" [$club-id $month])
+                $members (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
+                $paid    (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $month]))
+                $total-income  (or (get (first $income) "total") 0)
+                $total-expense (or (get (first $expense) "total") 0)]
+            (res-ok {"month"          $month
+                     "total_income"   $total-income
+                     "total_expense"  $total-expense
+                     "balance"        (- $total-income $total-expense)
+                     "member_count"   $members
+                     "dues_paid"      $paid
+                     "dues_unpaid"    (- $members $paid)})))))))

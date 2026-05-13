@@ -1,41 +1,81 @@
 (define DB "/root/kim/bicycle-club/data/bicycle.sqlite")
 
 (defn db/init []
-  ;; 회원
-  (db-exec DB "CREATE TABLE IF NOT EXISTS members (
+
+  ;; ── 플랫폼 슈퍼어드민 ──────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS superadmins (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    token      TEXT UNIQUE,
+    created_at TEXT NOT NULL
+  )" [])
+
+  ;; ── 동호회 (100개 수용) ────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS clubs (
     id          TEXT PRIMARY KEY,
+    slug        TEXT UNIQUE NOT NULL,   -- URL용 식별자 (예: hangang-riders)
     name        TEXT NOT NULL,
-    phone       TEXT,
-    email       TEXT,
-    role        TEXT DEFAULT 'member',
-    level       TEXT DEFAULT 'bronze',
-    total_distance_km REAL DEFAULT 0,
-    ride_count  INTEGER DEFAULT 0,
-    join_date   TEXT,
-    status      TEXT DEFAULT 'active',
-    token       TEXT UNIQUE,
+    description TEXT,
+    location    TEXT,                   -- 주 활동 지역
+    logo_url    TEXT,
+    status      TEXT DEFAULT 'active',  -- active/suspended
     created_at  TEXT NOT NULL,
     deleted_at  TEXT
   )" [])
 
-  ;; 라이딩 이벤트
-  (db-exec DB "CREATE TABLE IF NOT EXISTS rides (
-    id           TEXT PRIMARY KEY,
-    title        TEXT NOT NULL,
-    organizer_id TEXT NOT NULL,
-    course_id    TEXT,
-    scheduled_at TEXT NOT NULL,
-    meet_point   TEXT,
-    capacity     INTEGER DEFAULT 20,
-    status       TEXT DEFAULT 'open',
-    notes        TEXT,
-    created_at   TEXT NOT NULL,
-    deleted_at   TEXT
+  ;; ── 회원 (club_id 포함, 강화된 프로필) ─────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS members (
+    id                 TEXT PRIMARY KEY,
+    club_id            TEXT NOT NULL,
+    name               TEXT NOT NULL,
+    phone              TEXT,
+    email              TEXT,
+    blood_type         TEXT,            -- A/B/AB/O
+    emergency_name     TEXT,            -- 비상연락처 이름
+    emergency_phone    TEXT,            -- 비상연락처 번호
+    bike_model         TEXT,            -- 자전거 기종
+    bike_components    TEXT,            -- 주요 컴포넌트 (JSON)
+    role               TEXT DEFAULT 'member',
+    -- superadmin: 플랫폼 전체
+    -- admin: 클럽 전체 관리
+    -- treasurer: 재무 담당
+    -- course_manager: 코스 담당
+    -- member: 정회원
+    -- associate: 준회원
+    zen_points         INTEGER DEFAULT 0,
+    level              TEXT DEFAULT 'ZEN-1',
+    total_distance_km  REAL DEFAULT 0,
+    ride_count         INTEGER DEFAULT 0,
+    join_date          TEXT,
+    status             TEXT DEFAULT 'active',
+    token              TEXT UNIQUE,
+    created_at         TEXT NOT NULL,
+    deleted_at         TEXT
   )" [])
 
-  ;; 라이딩 참가자
+  ;; ── 라이딩 이벤트 ─────────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS rides (
+    id             TEXT PRIMARY KEY,
+    club_id        TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    organizer_id   TEXT NOT NULL,
+    course_id      TEXT,
+    scheduled_at   TEXT NOT NULL,
+    meet_lat       REAL,               -- 집결지 위도
+    meet_lng       REAL,               -- 집결지 경도
+    meet_point     TEXT,               -- 집결지 주소
+    checkin_radius INTEGER DEFAULT 200, -- 자동 체크인 반경(m)
+    capacity       INTEGER DEFAULT 20,
+    status         TEXT DEFAULT 'open',
+    notes          TEXT,
+    created_at     TEXT NOT NULL,
+    deleted_at     TEXT
+  )" [])
+
+  ;; ── 라이딩 참가자 ─────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS ride_participants (
     id          TEXT PRIMARY KEY,
+    club_id     TEXT NOT NULL,
     ride_id     TEXT NOT NULL,
     member_id   TEXT NOT NULL,
     member_name TEXT,
@@ -44,9 +84,24 @@
     deleted_at  TEXT
   )" [])
 
-  ;; 코스 라이브러리
+  ;; ── 출석 체크 (GPS 자동 포함) ─────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS attendance_checks (
+    id           TEXT PRIMARY KEY,
+    club_id      TEXT NOT NULL,
+    ride_id      TEXT NOT NULL,
+    member_id    TEXT NOT NULL,
+    lat          REAL,
+    lng          REAL,
+    distance_m   REAL,                 -- 집결지까지 거리(m)
+    auto_checked INTEGER DEFAULT 0,    -- 1=GPS 자동, 0=수동
+    checked_at   TEXT NOT NULL
+  )" [])
+  ;; Append-only — 삭제/수정 금지
+
+  ;; ── 코스 라이브러리 ───────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS courses (
     id           TEXT PRIMARY KEY,
+    club_id      TEXT NOT NULL,
     name         TEXT NOT NULL,
     start_point  TEXT,
     distance_km  REAL DEFAULT 0,
@@ -59,9 +114,10 @@
     deleted_at   TEXT
   )" [])
 
-  ;; 활동 로그 (Append-only — INSERT 전용, UPDATE/DELETE 금지)
+  ;; ── 활동 로그 (Append-only) ───────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS activity_logs (
     id         TEXT PRIMARY KEY,
+    club_id    TEXT NOT NULL,
     ride_id    TEXT,
     member_id  TEXT NOT NULL,
     event_type TEXT NOT NULL,
@@ -69,34 +125,39 @@
     logged_at  TEXT NOT NULL
   )" [])
 
-  ;; 사진 아카이브
-  (db-exec DB "CREATE TABLE IF NOT EXISTS photos (
-    id          TEXT PRIMARY KEY,
-    ride_id     TEXT,
-    uploader_id TEXT NOT NULL,
-    url         TEXT NOT NULL,
-    caption     TEXT,
-    exif_data   TEXT,
-    created_at  TEXT NOT NULL,
-    deleted_at  TEXT
+  ;; ── 월회비 납부 현황 ──────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS dues_payments (
+    id         TEXT PRIMARY KEY,
+    club_id    TEXT NOT NULL,
+    member_id  TEXT NOT NULL,
+    year_month TEXT NOT NULL,          -- YYYY-MM
+    amount     INTEGER NOT NULL DEFAULT 0,
+    status     TEXT DEFAULT 'unpaid', -- paid/unpaid/partial/waived
+    paid_at    TEXT,
+    note       TEXT,
+    created_at TEXT NOT NULL
+  )" [])
+  ;; Append-only — 상태 변경은 신규 row 삽입
+
+  ;; ── 지출 내역 ─────────────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS expenses (
+    id           TEXT PRIMARY KEY,
+    club_id      TEXT NOT NULL,
+    category     TEXT NOT NULL,  -- 식대/보급/정비/장비/기타
+    amount       INTEGER NOT NULL,
+    description  TEXT,
+    receipt_url  TEXT,           -- 영수증 사진 URL
+    recorded_by  TEXT NOT NULL,  -- 재무담당 member_id
+    ride_id      TEXT,           -- 관련 라이딩 (선택)
+    year_month   TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    deleted_at   TEXT
   )" [])
 
-  ;; 회비 정산
-  (db-exec DB "CREATE TABLE IF NOT EXISTS finance_entries (
-    id          TEXT PRIMARY KEY,
-    entry_type  TEXT NOT NULL,
-    member_id   TEXT,
-    amount      INTEGER NOT NULL DEFAULT 0,
-    description TEXT,
-    receipt_url TEXT,
-    month       TEXT NOT NULL,
-    created_at  TEXT NOT NULL,
-    deleted_at  TEXT
-  )" [])
-
-  ;; 게시판
+  ;; ── 게시판 ────────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS posts (
     id         TEXT PRIMARY KEY,
+    club_id    TEXT NOT NULL,
     category   TEXT DEFAULT 'free',
     title      TEXT NOT NULL,
     content    TEXT,
@@ -107,9 +168,10 @@
     deleted_at TEXT
   )" [])
 
-  ;; 댓글
+  ;; ── 댓글 ──────────────────────────────────────────────────────
   (db-exec DB "CREATE TABLE IF NOT EXISTS comments (
     id         TEXT PRIMARY KEY,
+    club_id    TEXT NOT NULL,
     post_id    TEXT NOT NULL,
     author_id  TEXT NOT NULL,
     content    TEXT NOT NULL,
@@ -117,4 +179,30 @@
     deleted_at TEXT
   )" [])
 
-  (println "✓ DB 초기화 완료"))
+  ;; ── 사진 아카이브 ─────────────────────────────────────────────
+  (db-exec DB "CREATE TABLE IF NOT EXISTS photos (
+    id          TEXT PRIMARY KEY,
+    club_id     TEXT NOT NULL,
+    ride_id     TEXT,
+    uploader_id TEXT NOT NULL,
+    url         TEXT NOT NULL,
+    caption     TEXT,
+    created_at  TEXT NOT NULL,
+    deleted_at  TEXT
+  )" [])
+
+  ;; ── 인덱스 (100개 동호회 쿼리 성능) ──────────────────────────
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_members_club ON members(club_id)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_rides_club ON rides(club_id)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_dues_club_month ON dues_payments(club_id, year_month)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_attend_ride ON attendance_checks(ride_id)" []) (catch $e nil))
+  (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_posts_club ON posts(club_id)" []) (catch $e nil))
+
+  ;; ── 기본 슈퍼어드민 시드 ─────────────────────────────────────
+  (let [$existing (db-query DB "SELECT id FROM superadmins LIMIT 1" [])]
+    (when (empty? $existing)
+      (db-exec DB "INSERT INTO superadmins (id,name,token,created_at) VALUES (?,?,?,?)"
+        ["sa-root" "플랫폼 관리자" "super-admin-token-bicycle-2026" (now_iso)])
+      (println "  → 슈퍼어드민 시드 생성")))
+
+  (println "✓ DB 초기화 완료 (멀티테넌트 v2)"))

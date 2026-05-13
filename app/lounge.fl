@@ -38,7 +38,9 @@
                         "pinned"     $pinned
                         "created_at" (now_iso)
                         "updated_at" (now_iso)}]
-              (db-insert DB "posts" $new)
+              (db-exec DB "INSERT INTO posts (id,category,title,content,author_id,pinned,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)"
+                       [(get $new "id") (get $new "category") (get $new "title") (get $new "content")
+                        (get $new "author_id") (get $new "pinned") (get $new "created_at") (get $new "updated_at")])
               (res-ok $new))))))))
 
 ;; PUT /api/posts/:id
@@ -90,7 +92,9 @@
                             "author_id"  $uid
                             "content"    $content
                             "created_at" (now_iso)}]
-                  (db-insert DB "comments" $new)
+                  (db-exec DB "INSERT INTO comments (id,post_id,author_id,content,created_at) VALUES (?,?,?,?,?)"
+                           [(get $new "id") (get $new "post_id") (get $new "author_id")
+                            (get $new "content") (get $new "created_at")])
                   (res-ok $new))))))))))
 
 ;; DELETE /api/comments/:id

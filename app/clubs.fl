@@ -1,0 +1,131 @@
+;; ── 슈퍼어드민 전체 현황 — /api/:slug/stats 보다 먼저 등록 필수 ────
+(server-get "/api/platform/stats"
+  (fn [$req]
+    (if (not (superadmin? $req)) (res-403)
+      (let [$club-count   (count (db-query DB "SELECT id FROM clubs WHERE deleted_at IS NULL" []))
+            $member-count (count (db-query DB "SELECT id FROM members WHERE deleted_at IS NULL" []))
+            $ride-count   (count (db-query DB "SELECT id FROM rides WHERE deleted_at IS NULL" []))
+            $clubs        (db-query DB "SELECT c.slug, c.name, COUNT(m.id) as member_count FROM clubs c LEFT JOIN members m ON m.club_id=c.id AND m.deleted_at IS NULL WHERE c.deleted_at IS NULL GROUP BY c.id ORDER BY member_count DESC" [])]
+        (res-ok {"total_clubs"   $club-count
+                 "total_members" $member-count
+                 "total_rides"   $ride-count
+                 "clubs"         $clubs})))))
+
+;; ── 동호회 목록 (공개) ────────────────────────────────────────────
+(server-get "/api/clubs"
+  (fn [$req]
+    (let [$rows (db-query DB "SELECT id, slug, name, description, location, logo_url, status, created_at FROM clubs WHERE deleted_at IS NULL ORDER BY created_at DESC" [])]
+      (res-ok $rows))))
+
+;; ── 동호회 상세 ───────────────────────────────────────────────────
+(server-get "/api/clubs/:slug"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club)
+        (res-404)
+        (let [$member-count (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [(get $club "id")]))]
+          (res-ok (assoc $club "member_count" $member-count)))))))
+
+;; ── 동호회 생성 (슈퍼어드민 전용) ───────────────────────────────────
+(server-post "/api/clubs"
+  (fn [$req]
+    (if (not (superadmin? $req))
+      (res-403)
+      (let [$body (json_parse (server_req_body $req))
+            $slug (get $body "slug")
+            $name (get $body "name")]
+        (if (or (nil-or-empty? $slug) (nil-or-empty? $name))
+          (res-err "slug, name 필수")
+          (let [$existing (db-query DB "SELECT id FROM clubs WHERE slug=?" [$slug])]
+            (if (not (empty? $existing))
+              (res-err "이미 사용 중인 slug입니다")
+              (let [$new {"id"          (str "club-" (now_ms))
+                          "slug"        $slug
+                          "name"        $name
+                          "description" (get $body "description")
+                          "location"    (get $body "location")
+                          "logo_url"    (get $body "logo_url")
+                          "status"      "active"
+                          "created_at"  (now_iso)}]
+                (db-exec DB "INSERT INTO clubs (id,slug,name,description,location,logo_url,status,created_at) VALUES (?,?,?,?,?,?,?,?)"
+                         [(get $new "id") (get $new "slug") (get $new "name") (get $new "description")
+                          (get $new "location") (get $new "logo_url") (get $new "status") (get $new "created_at")])
+                (res-ok $new)))))))))
+
+;; ── 동호회 수정 (슈퍼어드민 or 클럽 어드민) ──────────────────────────
+(server-put "/api/clubs/:slug"
+  (fn [$req]
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $is-super (superadmin? $req)]
+      (if (and (not $is-super) (nil-or-empty? $uid)) (res-401)
+        (let [$club (get-club-by-slug $slug)]
+          (if (nil? $club) (res-404)
+            (let [$club-id (get $club "id")
+                  $is-admin (and (not (nil-or-empty? $uid))
+                                 (admin? $uid)
+                                 (= (get-club-id $uid) $club-id))]
+              (if (and (not $is-super) (not $is-admin)) (res-403)
+                (let [$body (json_parse (server_req_body $req))]
+                  (db-exec DB "UPDATE clubs SET name=?, description=?, location=?, logo_url=? WHERE id=?"
+                           [(or (get $body "name") (get $club "name"))
+                            (or (get $body "description") (get $club "description"))
+                            (or (get $body "location") (get $club "location"))
+                            (or (get $body "logo_url") (get $club "logo_url"))
+                            $club-id])
+                  (res-ok {"slug" $slug "updated" true}))))))))))
+
+;; ── 동호회 정지/삭제 (슈퍼어드민 전용) ──────────────────────────────
+(server-delete "/api/clubs/:slug"
+  (fn [$req]
+    (if (not (superadmin? $req))
+      (res-403)
+      (let [$slug (get (get $req "params") "slug")
+            $club (get-club-by-slug $slug)]
+        (if (nil? $club) (res-404)
+          (do
+            (db-exec DB "UPDATE clubs SET deleted_at=?, status='suspended' WHERE id=?" [(now_iso) (get $club "id")])
+            (res-ok {"deleted" true})))))))
+
+;; ── 클럽 통계 (/api/:slug/stats 별칭) ───────────────────────────────
+(server-get "/api/:slug/stats"
+  (fn [$req]
+    (let [$slug    (get (get $req "params") "slug")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $members    (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
+                $rides      (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
+                $this-month (str-slice (now_iso) 0 7)
+                $paid       (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $this-month]))]
+            (res-ok {"club_id"      $club-id
+                     "member_count" $members
+                     "ride_count"   $rides
+                     "dues_paid"    $paid})))))))
+
+;; ── 클럽 통계 (슈퍼어드민 대시보드) ─────────────────────────────────
+(server-get "/api/clubs/:slug/stats"
+  (fn [$req]
+    (let [$slug    (get (get $req "params") "slug")
+          $uid     (get-uid $req)
+          $is-super (superadmin? $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$club-id  (get $club "id")
+              $is-admin (and (not (nil-or-empty? $uid)) (admin? $uid) (= (get-club-id $uid) $club-id))]
+          (if (and (not $is-super) (not $is-admin)) (res-403)
+            (let [$members    (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
+                  $rides      (count (db-query DB "SELECT id FROM rides WHERE club_id=? AND deleted_at IS NULL" [$club-id]))
+                  $this-month (str-slice (now_iso) 0 7)
+                  $paid       (count (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND year_month=? AND status='paid'" [$club-id $this-month]))
+                  $unpaid     (- $members $paid)]
+              (res-ok {"club_id"      $club-id
+                       "member_count" $members
+                       "ride_count"   $rides
+                       "this_month"   $this-month
+                       "dues_paid"    $paid
+                       "dues_unpaid"  (if (< $unpaid 0) 0 $unpaid)}))))))))
+

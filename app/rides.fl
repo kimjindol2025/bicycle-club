@@ -1,150 +1,195 @@
-;; GET /api/rides
-(server-get "/api/rides"
+;; ── 라이딩 목록 ──────────────────────────────────────────────────
+(server-get "/api/:slug/rides"
   (fn [$req]
-    (let [$status-filter (get (get $req "query") "status")
-          $sql (if (nil-or-empty? $status-filter)
-                 "SELECT * FROM rides WHERE deleted_at IS NULL ORDER BY scheduled_at ASC"
-                 "SELECT * FROM rides WHERE status=? AND deleted_at IS NULL ORDER BY scheduled_at ASC")
-          $params (if (nil-or-empty? $status-filter) [] [$status-filter])
-          $rows (db-query DB $sql $params)]
-      (res-ok $rows))))
+    (let [$slug   (get (get $req "params") "slug")
+          $club   (get-club-by-slug $slug)
+          $status (get (get $req "query") "status")]
+      (if (nil? $club) (res-404)
+        (let [$club-id (get $club "id")
+              $sql     (if (nil-or-empty? $status)
+                         "SELECT * FROM rides WHERE club_id=? AND deleted_at IS NULL ORDER BY scheduled_at ASC"
+                         "SELECT * FROM rides WHERE club_id=? AND status=? AND deleted_at IS NULL ORDER BY scheduled_at ASC")
+              $params  (if (nil-or-empty? $status) [$club-id] [$club-id $status])
+              $rows    (db-query DB $sql $params)]
+          (res-ok $rows))))))
 
-;; GET /api/rides/:id
-(server-get "/api/rides/:id"
+;; ── 라이딩 상세 ──────────────────────────────────────────────────
+(server-get "/api/:slug/rides/:id"
   (fn [$req]
-    (let [$id   (get (get $req "params") "id")
-          $rows (db-query DB "SELECT * FROM rides WHERE id=? AND deleted_at IS NULL" [$id])]
-      (if (empty? $rows) (res-404) (res-ok (first $rows))))))
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+          (if (empty? $rows) (res-404) (res-ok (first $rows))))))))
 
-;; POST /api/rides
-(server-post "/api/rides"
+;; ── 라이딩 등록 ──────────────────────────────────────────────────
+(server-post "/api/:slug/rides"
   (fn [$req]
-    (let [$uid (get-uid $req)]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$body       (json_parse (server_req_body $req))
-              $title      (get $body "title")
-              $sched      (get $body "scheduled_at")
-              $meet       (get $body "meet_point")
-              $course-id  (get $body "course_id")
-              $capacity   (or (get $body "capacity") 20)
-              $notes      (get $body "notes")]
-          (if (nil-or-empty? $title)
-            (res-err "title 필수")
-            (if (nil-or-empty? $sched)
-              (res-err "scheduled_at 필수")
-              (let [$new {"id"           (str "ride-" (now_ms))
-                          "title"        $title
-                          "organizer_id" $uid
-                          "course_id"    $course-id
-                          "scheduled_at" $sched
-                          "meet_point"   $meet
-                          "capacity"     $capacity
-                          "status"       "open"
-                          "notes"        $notes
-                          "created_at"   (now_iso)}]
-                (db-insert DB "rides" $new)
+    (let [$slug (get (get $req "params") "slug")
+          $uid  (get-uid $req)
+          $club (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $body    (json_parse (server_req_body $req))
+                $title   (get $body "title")
+                $sched   (get $body "scheduled_at")]
+            (if (or (nil-or-empty? $title) (nil-or-empty? $sched))
+              (res-err "title, scheduled_at 필수")
+              (let [$new {"id"             (str "ride-" (now_ms))
+                          "club_id"        $club-id
+                          "title"          $title
+                          "organizer_id"   $uid
+                          "course_id"      (get $body "course_id")
+                          "scheduled_at"   $sched
+                          "meet_lat"       (get $body "meet_lat")
+                          "meet_lng"       (get $body "meet_lng")
+                          "meet_point"     (get $body "meet_point")
+                          "checkin_radius" (or (get $body "checkin_radius") 200)
+                          "capacity"       (or (get $body "capacity") 20)
+                          "status"         "open"
+                          "notes"          (get $body "notes")
+                          "created_at"     (now_iso)}]
+                (db-exec DB "INSERT INTO rides (id,club_id,title,organizer_id,course_id,scheduled_at,meet_lat,meet_lng,meet_point,checkin_radius,capacity,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+               [(get $new "id") (get $new "club_id") (get $new "title") (get $new "organizer_id")
+                (get $new "course_id") (get $new "scheduled_at") (get $new "meet_lat") (get $new "meet_lng")
+                (get $new "meet_point") (get $new "checkin_radius") (get $new "capacity")
+                (get $new "status") (get $new "notes") (get $new "created_at")])
                 (res-ok $new)))))))))
 
-;; PUT /api/rides/:id
-(server-put "/api/rides/:id"
+;; ── 라이딩 수정 ──────────────────────────────────────────────────
+(server-put "/api/:slug/rides/:id"
   (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM rides WHERE id=? AND deleted_at IS NULL" [$id])]
-          (if (empty? $rows) (res-404)
-            (let [$cur  (first $rows)
-                  $body (json_parse (server_req_body $req))]
-              (if (and (not (admin? $uid)) (not (= $uid (get $cur "organizer_id")))) (res-403)
-                (do
-                  (db-exec DB "UPDATE rides SET title=?, scheduled_at=?, meet_point=?, capacity=?, status=?, notes=? WHERE id=?"
-                           [(or (get $body "title") (get $cur "title"))
-                            (or (get $body "scheduled_at") (get $cur "scheduled_at"))
-                            (or (get $body "meet_point") (get $cur "meet_point"))
-                            (or (get $body "capacity") (get $cur "capacity"))
-                            (or (get $body "status") (get $cur "status"))
-                            (or (get $body "notes") (get $cur "notes"))
-                            $id])
-                  (res-ok {"id" $id "updated" true}))))))))))
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id (get $club "id")
+                $rows    (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id $club-id])]
+            (if (empty? $rows) (res-404)
+              (let [$cur  (first $rows)
+                    $body (json_parse (server_req_body $req))]
+                (if (and (not (admin? $uid)) (not (= $uid (get $cur "organizer_id")))) (res-403)
+                  (do
+                    (db-exec DB "UPDATE rides SET title=?, scheduled_at=?, meet_point=?, meet_lat=?, meet_lng=?, capacity=?, status=?, notes=? WHERE id=?"
+                             [(or (get $body "title") (get $cur "title"))
+                              (or (get $body "scheduled_at") (get $cur "scheduled_at"))
+                              (or (get $body "meet_point") (get $cur "meet_point"))
+                              (or (get $body "meet_lat") (get $cur "meet_lat"))
+                              (or (get $body "meet_lng") (get $cur "meet_lng"))
+                              (or (get $body "capacity") (get $cur "capacity"))
+                              (or (get $body "status") (get $cur "status"))
+                              (or (get $body "notes") (get $cur "notes"))
+                              $id])
+                    (res-ok {"id" $id "updated" true})))))))))))
 
-;; DELETE /api/rides/:id
-(server-delete "/api/rides/:id"
+;; ── 라이딩 삭제 ──────────────────────────────────────────────────
+(server-delete "/api/:slug/rides/:id"
   (fn [$req]
-    (let [$uid (get-uid $req)
-          $id  (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM rides WHERE id=? AND deleted_at IS NULL" [$id])]
-          (if (empty? $rows) (res-404)
-            (let [$cur (first $rows)]
-              (if (and (not (admin? $uid)) (not (= $uid (get $cur "organizer_id")))) (res-403)
-                (do
-                  (db-exec DB "UPDATE rides SET deleted_at=?, status='cancelled' WHERE id=?" [(now_iso) $id])
-                  (res-ok {"deleted" true}))))))))))
+    (let [$params (get $req "params")
+          $slug   (get $params "slug")
+          $id     (get $params "id")
+          $uid    (get-uid $req)
+          $club   (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+            (if (empty? $rows) (res-404)
+              (let [$cur (first $rows)]
+                (if (and (not (admin? $uid)) (not (= $uid (get $cur "organizer_id")))) (res-403)
+                  (do
+                    (db-exec DB "UPDATE rides SET deleted_at=?, status='cancelled' WHERE id=?" [(now_iso) $id])
+                    (res-ok {"deleted" true})))))))))))
 
-;; POST /api/rides/:id/join — 참가 신청 (대기열 자동)
-(server-post "/api/rides/:id/join"
+;; ── 참가 신청 (대기열 자동) ──────────────────────────────────────
+(server-post "/api/:slug/rides/:id/join"
   (fn [$req]
-    (let [$uid     (get-uid $req)
-          $ride-id (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$ride-rows (db-query DB "SELECT * FROM rides WHERE id=? AND deleted_at IS NULL" [$ride-id])]
-          (if (empty? $ride-rows) (res-404)
-            (let [$ride     (first $ride-rows)
-                  $already  (db-query DB "SELECT id FROM ride_participants WHERE ride_id=? AND member_id=? AND deleted_at IS NULL" [$ride-id $uid])]
-              (if (not (empty? $already))
-                (res-err "이미 신청했습니다")
-                (let [$confirmed (db-query DB "SELECT id FROM ride_participants WHERE ride_id=? AND status='confirmed' AND deleted_at IS NULL" [$ride-id])
-                      $capacity  (or (get $ride "capacity") 20)
-                      $status    (if (< (count $confirmed) $capacity) "confirmed" "waitlist")
-                      $mrows     (db-query DB "SELECT name FROM members WHERE id=?" [$uid])
-                      $mname     (if (empty? $mrows) "" (get (first $mrows) "name"))
-                      $new       {"id"          (str "rp-" (now_ms))
-                                  "ride_id"     $ride-id
-                                  "member_id"   $uid
-                                  "member_name" $mname
-                                  "status"      $status
-                                  "joined_at"   (now_iso)}]
-                  (db-insert DB "ride_participants" $new)
-                  (res-ok {"status" $status "message" (if (= $status "confirmed") "참가 확정" "대기열 등록")}))))))))))
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $ride-id (get $params "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id   (get $club "id")
+                $ride-rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$ride-id $club-id])]
+            (if (empty? $ride-rows) (res-404)
+              (let [$ride    (first $ride-rows)
+                    $already (db-query DB "SELECT id FROM ride_participants WHERE ride_id=? AND member_id=? AND deleted_at IS NULL" [$ride-id $uid])]
+                (if (not (empty? $already))
+                  (res-err "이미 신청했습니다")
+                  (let [$confirmed (count (db-query DB "SELECT id FROM ride_participants WHERE ride_id=? AND status='confirmed' AND deleted_at IS NULL" [$ride-id]))
+                        $capacity  (or (get $ride "capacity") 20)
+                        $status    (if (< $confirmed $capacity) "confirmed" "waitlist")
+                        $mrows     (db-query DB "SELECT name FROM members WHERE id=?" [$uid])
+                        $mname     (if (empty? $mrows) "" (get (first $mrows) "name"))
+                        $new       {"id"          (str "rp-" (now_ms))
+                                    "club_id"     $club-id
+                                    "ride_id"     $ride-id
+                                    "member_id"   $uid
+                                    "member_name" $mname
+                                    "status"      $status
+                                    "joined_at"   (now_iso)}]
+                    (db-exec DB "INSERT INTO ride_participants (id,club_id,ride_id,member_id,member_name,status,joined_at) VALUES (?,?,?,?,?,?,?)"
+                [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")
+                 (get $new "member_name") (get $new "status") (get $new "joined_at")])
+                    (res-ok {"status"  $status
+                             "message" (if (= $status "confirmed") "참가 확정" "대기열 등록")})))))))))))
 
-;; DELETE /api/rides/:id/join — 참가 취소
-(server-delete "/api/rides/:id/join"
+;; ── 참가 취소 ────────────────────────────────────────────────────
+(server-delete "/api/:slug/rides/:id/join"
   (fn [$req]
-    (let [$uid     (get-uid $req)
-          $ride-id (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND member_id=? AND deleted_at IS NULL" [$ride-id $uid])]
-          (if (empty? $rows) (res-404)
-            (let [$p (first $rows)]
-              (db-exec DB "UPDATE ride_participants SET deleted_at=?, status='cancelled' WHERE id=?" [(now_iso) (get $p "id")])
-              ;; 대기열 첫번째 → confirmed 승격
-              (when (= (get $p "status") "confirmed")
-                (let [$waitlist (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND status='waitlist' AND deleted_at IS NULL ORDER BY joined_at ASC LIMIT 1" [$ride-id])]
-                  (when (not (empty? $waitlist))
-                    (db-exec DB "UPDATE ride_participants SET status='confirmed' WHERE id=?" [(get (first $waitlist) "id")]))))
-              (res-ok {"cancelled" true}))))))))
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $ride-id (get $params "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$rows (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND member_id=? AND deleted_at IS NULL" [$ride-id $uid])]
+            (if (empty? $rows) (res-404)
+              (let [$p (first $rows)]
+                (db-exec DB "UPDATE ride_participants SET deleted_at=?, status='cancelled' WHERE id=?" [(now_iso) (get $p "id")])
+                (when (= (get $p "status") "confirmed")
+                  (let [$wait (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND status='waitlist' AND deleted_at IS NULL ORDER BY joined_at ASC LIMIT 1" [$ride-id])]
+                    (when (not (empty? $wait))
+                      (db-exec DB "UPDATE ride_participants SET status='confirmed' WHERE id=?" [(get (first $wait) "id")]))))
+                (res-ok {"cancelled" true})))))))))
 
-;; GET /api/rides/:id/participants
-(server-get "/api/rides/:id/participants"
+;; ── 참가자 목록 ──────────────────────────────────────────────────
+(server-get "/api/:slug/rides/:id/participants"
   (fn [$req]
-    (let [$ride-id (get (get $req "params") "id")
-          $rows    (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND deleted_at IS NULL ORDER BY joined_at ASC" [$ride-id])]
-      (res-ok $rows))))
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $ride-id (get $params "id")
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (let [$rows (db-query DB "SELECT * FROM ride_participants WHERE ride_id=? AND club_id=? AND deleted_at IS NULL ORDER BY joined_at ASC" [$ride-id (get $club "id")])]
+          (res-ok $rows))))))
 
-;; POST /api/rides/:id/complete — 라이딩 완료 처리
-(server-post "/api/rides/:id/complete"
+;; ── 라이딩 완료 처리 ─────────────────────────────────────────────
+(server-post "/api/:slug/rides/:id/complete"
   (fn [$req]
-    (let [$uid     (get-uid $req)
-          $ride-id (get (get $req "params") "id")]
-      (if (nil-or-empty? $uid) (res-401)
-        (let [$ride-rows (db-query DB "SELECT * FROM rides WHERE id=? AND deleted_at IS NULL" [$ride-id])]
-          (if (empty? $ride-rows) (res-404)
-            (let [$ride     (first $ride-rows)
-                  $body     (json_parse (server_req_body $req))
-                  $distance (or (get $body "distance_km") 0)]
-              (if (and (not (admin? $uid)) (not (= $uid (get $ride "organizer_id")))) (res-403)
-                (let [$participants (db-query DB "SELECT member_id FROM ride_participants WHERE ride_id=? AND status='confirmed' AND deleted_at IS NULL" [$ride-id])]
-                  (db-exec DB "UPDATE rides SET status='completed' WHERE id=?" [$ride-id])
-                  ;; 참가자 통계 갱신
-                  (map (fn [$p] (update-member-stats (get $p "member_id") $distance)) $participants)
-                  (res-ok {"completed" true "participants" (count $participants) "distance_km" $distance}))))))))))
+    (let [$params  (get $req "params")
+          $slug    (get $params "slug")
+          $ride-id (get $params "id")
+          $uid     (get-uid $req)
+          $club    (get-club-by-slug $slug)]
+      (if (nil? $club) (res-404)
+        (if (nil-or-empty? $uid) (res-401)
+          (let [$club-id  (get $club "id")
+                $ride-rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$ride-id $club-id])]
+            (if (empty? $ride-rows) (res-404)
+              (let [$ride     (first $ride-rows)
+                    $body     (json_parse (server_req_body $req))
+                    $distance (or (get $body "distance_km") 0)]
+                (if (and (not (admin? $uid)) (not (= $uid (get $ride "organizer_id")))) (res-403)
+                  (let [$parts (db-query DB "SELECT member_id FROM ride_participants WHERE ride_id=? AND status='confirmed' AND deleted_at IS NULL" [$ride-id])]
+                    (db-exec DB "UPDATE rides SET status='completed' WHERE id=?" [$ride-id])
+                    (map (fn [$p] (update-member-stats (get $p "member_id") $distance)) $parts)
+                    (res-ok {"completed" true "participants" (count $parts) "distance_km" $distance})))))))))))

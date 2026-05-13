@@ -46,7 +46,10 @@
                         "route_type"  $route-type
                         "notes"       $notes
                         "created_at"  (now_iso)}]
-              (db-insert DB "courses" $new)
+              (db-exec DB "INSERT INTO courses (id,name,start_point,distance_km,elevation_m,difficulty,route_type,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?)"
+                       [(get $new "id") (get $new "name") (get $new "start_point") (get $new "distance_km")
+                        (get $new "elevation_m") (get $new "difficulty") (get $new "route_type")
+                        (get $new "notes") (get $new "created_at")])
               (res-ok $new))))))))
 
 ;; PUT /api/courses/:id

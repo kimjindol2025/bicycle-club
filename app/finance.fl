@@ -33,7 +33,9 @@
                           "receipt_url" $receipt-url
                           "month"       $month
                           "created_at"  (now_iso)}]
-                (db-insert DB "finance_entries" $new)
+                (db-exec DB "INSERT INTO finance_entries (id,entry_type,member_id,amount,description,receipt_url,month,created_at) VALUES (?,?,?,?,?,?,?,?)"
+                         [(get $new "id") (get $new "entry_type") (get $new "member_id") (get $new "amount")
+                          (get $new "description") (get $new "receipt_url") (get $new "month") (get $new "created_at")])
                 (res-ok $new)))))))))
 
 ;; GET /api/finance/summary — 월별 분담금 계산

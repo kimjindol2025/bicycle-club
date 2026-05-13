@@ -16,6 +16,15 @@
 (defn res-404 []
   (server-status 404 {"ok" false "error" "찾을 수 없습니다"}))
 
+;; 슈퍼어드민 여부
+(defn superadmin? [$req]
+  (let [$auth (server_req_header $req "authorization")]
+    (if (nil-or-empty? $auth) false
+      (let [$token (str-replace $auth "Bearer " "")
+            $rows  (db-query DB "SELECT id FROM superadmins WHERE token=?" [$token])]
+        (not (empty? $rows))))))
+
+;; 토큰 → 회원 id
 (defn get-uid [$req]
   (let [$auth (server_req_header $req "authorization")]
     (if (nil-or-empty? $auth) nil
@@ -23,6 +32,13 @@
             $rows  (db-query DB "SELECT id FROM members WHERE token=? AND status='active' AND deleted_at IS NULL" [$token])]
         (if (empty? $rows) nil (get (first $rows) "id"))))))
 
+;; 회원의 클럽 id
+(defn get-club-id [$uid]
+  (if (nil-or-empty? $uid) nil
+    (let [$rows (db-query DB "SELECT club_id FROM members WHERE id=?" [$uid])]
+      (if (empty? $rows) nil (get (first $rows) "club_id")))))
+
+;; 회원의 역할
 (defn get-role [$uid]
   (if (nil-or-empty? $uid) nil
     (let [$rows (db-query DB "SELECT role FROM members WHERE id=?" [$uid])]
@@ -31,42 +47,75 @@
 (defn admin? [$uid]
   (= (get-role $uid) "admin"))
 
-(defn calc-tier [$distance]
+(defn treasurer? [$uid]
+  (let [$r (get-role $uid)]
+    (or (= $r "admin") (= $r "treasurer"))))
+
+(defn course-manager? [$uid]
+  (let [$r (get-role $uid)]
+    (or (= $r "admin") (= $r "course_manager"))))
+
+;; ZEN 포인트 → 레벨 (ZEN-1 ~ ZEN-10, ZEN-MAX=300)
+(defn calc-zen-level [$points]
   (cond
-    (>= $distance 1000) "diamond"
-    (>= $distance 500)  "gold"
-    (>= $distance 200)  "silver"
-    true                "bronze"))
+    (>= $points 300) "ZEN-MAX"
+    (>= $points 250) "ZEN-10"
+    (>= $points 200) "ZEN-9"
+    (>= $points 160) "ZEN-8"
+    (>= $points 130) "ZEN-7"
+    (>= $points 100) "ZEN-6"
+    (>= $points 75)  "ZEN-5"
+    (>= $points 50)  "ZEN-4"
+    (>= $points 30)  "ZEN-3"
+    (>= $points 15)  "ZEN-2"
+    true             "ZEN-1"))
+
+;; ZEN 포인트 계산: ride_count*10 + distance*0.5 + 가입월수*5 (최대 300)
+(defn calc-zen-points [$ride-count $distance $join-date]
+  (let [$base (+ (* $ride-count 10) (* $distance 0.5))]
+    (min 300 (int $base))))
 
 (defn gen-token []
-  (str "tk-" (now_ms) "-" (str-rand 16)))
+  (str "tk-" (now_ms) "-" (str-slice (uuid) 0 16)))
 
-;; 로그인: POST /api/auth/login
+;; ── 클럽 슬러그로 club_id 조회 헬퍼 ─────────────────────────────
+(defn get-club-by-slug [$slug]
+  (let [$rows (db-query DB "SELECT * FROM clubs WHERE slug=? AND deleted_at IS NULL" [$slug])]
+    (if (empty? $rows) nil (first $rows))))
+
+;; ── 로그인 ────────────────────────────────────────────────────────
 (server-post "/api/auth/login"
   (fn [$req]
-    (let [$body (json_parse (server_req_body $req))
-          $name (get $body "name")
+    (let [$body  (json_parse (server_req_body $req))
+          $slug  (get $body "club_slug")
+          $name  (get $body "name")
           $phone (get $body "phone")]
-      (if (nil-or-empty? $name)
-        (res-err "name 필수")
-        (let [$rows (db-query DB "SELECT * FROM members WHERE name=? AND status='active' AND deleted_at IS NULL" [$name])
-              $member (first $rows)]
-          (if (nil? $member)
-            (server-status 401 {"ok" false "error" "등록된 회원이 아닙니다"})
-            (let [$token (gen-token)]
-              (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
-              (res-ok {"token" $token "member" (assoc $member "token" $token)}))))))))
+      (if (or (nil-or-empty? $slug) (nil-or-empty? $name))
+        (res-err "club_slug, name 필수")
+        (let [$club (get-club-by-slug $slug)]
+          (if (nil? $club)
+            (server-status 404 {"ok" false "error" "동호회를 찾을 수 없습니다"})
+            (let [$rows (db-query DB "SELECT * FROM members WHERE club_id=? AND name=? AND status='active' AND deleted_at IS NULL"
+                                  [(get $club "id") $name])
+                  $member (first $rows)]
+              (if (nil? $member)
+                (server-status 401 {"ok" false "error" "등록된 회원이 아닙니다"})
+                (let [$token (gen-token)]
+                  (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
+                  (res-ok {"token" $token "member" (assoc $member "token" $token) "club" $club}))))))))))
 
-;; 내 정보: GET /api/auth/me
+;; ── 내 정보 ──────────────────────────────────────────────────────
 (server-get "/api/auth/me"
   (fn [$req]
     (let [$uid (get-uid $req)]
       (if (nil-or-empty? $uid) (res-401)
         (let [$rows (db-query DB "SELECT * FROM members WHERE id=?" [$uid])]
-          (if (empty? $rows) (res-404)
-            (res-ok (first $rows))))))))
+          (if (empty? $rows) (res-404) (res-ok (first $rows))))))))
 
-;; 헬스체크
+;; ── 헬스체크 ─────────────────────────────────────────────────────
 (server-get "/api/health"
   (fn [$req]
-    (res-ok {"status" "ok" "port" 30320 "app" "bicycle-club"})))
+    (let [$club-count (count (db-query DB "SELECT id FROM clubs WHERE deleted_at IS NULL" []))
+          $member-count (count (db-query DB "SELECT id FROM members WHERE deleted_at IS NULL" []))]
+      (res-ok {"status" "ok" "port" 30320 "app" "bicycle-club"
+               "clubs" $club-count "members" $member-count}))))
