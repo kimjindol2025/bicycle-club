@@ -15,8 +15,11 @@
           $club (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
         (if (and (nil-or-empty? $uid) (not (superadmin? $req))) (res-401)
-          (let [$club-id (get $club "id")
-                $rows    (db-query DB "SELECT id, name, phone, email, blood_type, bike_model, role, level, zen_points, total_distance_km, ride_count, join_date, status, created_at FROM members WHERE club_id=? AND deleted_at IS NULL ORDER BY zen_points DESC" [$club-id])]
+          (let [$club-id  (get $club "id")
+                $is-admin (or (superadmin? $req) (admin? $uid))
+                $rows     (if $is-admin
+                            (db-query DB "SELECT id, name, phone, email, blood_type, bike_model, role, level, zen_points, total_distance_km, ride_count, join_date, status, created_at FROM members WHERE club_id=? AND deleted_at IS NULL ORDER BY zen_points DESC" [$club-id])
+                            (db-query DB "SELECT id, name, bike_model, role, level, zen_points, total_distance_km, ride_count, join_date, status FROM members WHERE club_id=? AND deleted_at IS NULL ORDER BY zen_points DESC" [$club-id]))]
             (res-ok $rows)))))))
 
 ;; ── 회원 상세 ─────────────────────────────────────────────────────
@@ -28,8 +31,8 @@
           $uid     (get-uid $req)
           $club    (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (if (nil-or-empty? $uid) (res-401)
-          (let [$rows (db-query DB "SELECT * FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
+        (if (and (nil-or-empty? $uid) (not (superadmin? $req))) (res-401)
+          (let [$rows (db-query DB "SELECT id, club_id, name, phone, email, blood_type, bike_model, role, level, zen_points, total_distance_km, ride_count, join_date, status, created_at FROM members WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
             (if (empty? $rows) (res-404) (res-ok (first $rows)))))))))
 
 ;; ── 회원 등록 (어드민 or 슈퍼어드민) ─────────────────────────────────
@@ -72,7 +75,14 @@
                   (get $new "zen_points") (get $new "level") (get $new "total_distance_km")
                   (get $new "ride_count") (get $new "join_date") (get $new "status")
                   (get $new "token") (get $new "created_at")])
-                (res-ok $new)))))))))
+                (res-ok {"id"       (get $new "id")
+                         "club_id"  (get $new "club_id")
+                         "name"     (get $new "name")
+                         "phone"    (get $new "phone")
+                         "role"     (get $new "role")
+                         "level"    (get $new "level")
+                         "status"   (get $new "status")
+                         "join_date" (get $new "join_date")})))))))))
 
 ;; ── 회원 정보 수정 ────────────────────────────────────────────────
 (server-put "/api/:slug/members/:id"
@@ -116,9 +126,11 @@
                 $role (get $body "role")]
             (if (nil-or-empty? $role)
               (res-err "role 필수: admin/treasurer/course_manager/member/associate")
-              (do
-                (db-exec DB "UPDATE members SET role=? WHERE id=? AND club_id=?" [$role $id (get $club "id")])
-                (res-ok {"id" $id "role" $role})))))))))
+              (if (not (includes-item ["admin" "treasurer" "course_manager" "member" "associate"] $role))
+                (res-err "허용되지 않는 role 값입니다")
+                (do
+                  (db-exec DB "UPDATE members SET role=? WHERE id=? AND club_id=?" [$role $id (get $club "id")])
+                  (res-ok {"id" $id "role" $role}))))))))))
 
 ;; ── 회원 탈퇴/정지 (어드민) ──────────────────────────────────────
 (server-delete "/api/:slug/members/:id"

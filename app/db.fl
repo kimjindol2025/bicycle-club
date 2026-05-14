@@ -265,10 +265,11 @@
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_contest_club ON contests(club_id)" []) (catch $e nil))
 
   ;; ── 슈퍼어드민 시드 ──────────────────────────────────────────
-  (let [$existing (db-query DB "SELECT id FROM superadmins LIMIT 1" [])]
+  (let [$existing (db-query DB "SELECT id FROM superadmins LIMIT 1" [])
+        $sa-token (fl-env-get "SUPER_ADMIN_TOKEN" "super-admin-token-bicycle-2026")]
     (when (empty? $existing)
       (db-exec DB "INSERT INTO superadmins (id,name,token,created_at) VALUES (?,?,?,?)"
-        ["sa-root" "플랫폼 관리자" "super-admin-token-bicycle-2026" (now-iso)])
+        ["sa-root" "플랫폼 관리자" $sa-token (now-iso)])
       (println "  → 슈퍼어드민 시드 생성")))
 
   (println "✓ DB 초기화 완료 (MariaDB v2)"))

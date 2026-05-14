@@ -27,7 +27,7 @@
                     $meet-lng    (get $ride "meet_lng")
                     $radius      (or (get $ride "checkin_radius") 200)
                     ;; 이미 체크인했는지 확인
-                    $already     (db-query DB "SELECT id FROM attendance_checks WHERE ride_id=? AND member_id=?" [$ride-id $uid])]
+                    $already     (db-query DB "SELECT id FROM attendance_checks WHERE ride_id=? AND member_id=? AND club_id=?" [$ride-id $uid $club-id])]
                 (if (not (empty? $already))
                   (res-err "이미 출석 처리되었습니다")
                   (let [$distance    (if (and (not (nil? $meet-lat)) (not (nil? $meet-lng)) (not (nil? $lat)) (not (nil? $lng)))

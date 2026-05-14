@@ -371,8 +371,8 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
           $slug  (get $body "slug")
           $name  (get $body "name")
           $phone (get $body "phone")]
-      (if (or (nil-or-empty? $slug) (nil-or-empty? $name))
-        (redirect-to (str "/?slug=" $slug "&tab=more&msg=이름을+입력하세요"))
+      (if (or (nil-or-empty? $slug) (nil-or-empty? $name) (nil-or-empty? $phone))
+        (redirect-to (str "/?slug=" $slug "&tab=more&msg=이름과+전화번호를+입력하세요"))
         (let [$club (get-club-by-slug $slug)]
           (if (nil? $club)
             (redirect-to "/")
@@ -381,9 +381,14 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                   $member (first $rows)]
               (if (nil? $member)
                 (redirect-to (str "/?slug=" $slug "&tab=more&msg=등록된+회원이+아닙니다"))
-                (let [$token (gen-token)]
-                  (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
-                  (redirect-to (bc-url $slug "home" $token "")))))))))))
+                (if (and (not (nil-or-empty? (get $member "phone")))
+                         (not (= (get $member "phone") $phone)))
+                  (redirect-to (str "/?slug=" $slug "&tab=more&msg=전화번호가+일치하지+않습니다"))
+                  (let [$token (gen-token)]
+                    (if (nil-or-empty? (get $member "phone"))
+                      (db-exec DB "UPDATE members SET token=?, phone=? WHERE id=?" [$token $phone (get $member "id")])
+                      (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")]))
+                    (redirect-to (bc-url $slug "home" $token ""))))))))))))
 
 (server-post "/action/logout"
   (fn [$req]

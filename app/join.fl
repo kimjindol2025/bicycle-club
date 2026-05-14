@@ -78,7 +78,7 @@
                 ;; 신청 상태 업데이트
                 (db-exec DB "UPDATE join_requests SET status='approved', reviewed_by=?, reviewed_at=? WHERE id=?"
                          [(or $uid "superadmin") (now-iso) $id])
-                (res-ok {"approved" true "member_id" $m-id "token" $token
+                (res-ok {"approved" true "member_id" $m-id
                          "message" (str (get $jr "name") "님 가입 승인 완료")})))))))))
 
 ;; ── 거절 ─────────────────────────────────────────────────────

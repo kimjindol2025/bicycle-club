@@ -6,7 +6,7 @@
           $club   (get-club-by-slug $slug)
           $status (get (get $req "query") "status")]
       (if (nil? $club) (res-404)
-        (if (nil-or-empty? $uid) (res-401)
+        (if (and (nil-or-empty? $uid) (not (superadmin? $req))) (res-401)
           (let [$club-id (get $club "id")
                 $sql     (if (nil-or-empty? $status)
                            "SELECT * FROM rides WHERE club_id=? AND deleted_at IS NULL ORDER BY scheduled_at ASC"
@@ -24,7 +24,7 @@
           $id     (get $params "id")
           $club   (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (if (nil-or-empty? $uid) (res-401)
+        (if (and (nil-or-empty? $uid) (not (superadmin? $req))) (res-401)
           (let [$rows (db-query DB "SELECT * FROM rides WHERE id=? AND club_id=? AND deleted_at IS NULL" [$id (get $club "id")])]
             (if (empty? $rows) (res-404) (res-ok (first $rows)))))))))
 

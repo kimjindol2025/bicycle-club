@@ -25,7 +25,16 @@
       (if (nil? $club)
         (res-404)
         (let [$member-count (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [(get $club "id")]))]
-          (res-ok (assoc $club "member_count" $member-count)))))))
+          (res-ok {"id"           (get $club "id")
+                   "slug"         (get $club "slug")
+                   "name"         (get $club "name")
+                   "description"  (get $club "description")
+                   "location"     (get $club "location")
+                   "logo_url"     (get $club "logo_url")
+                   "status"       (get $club "status")
+                   "created_at"   (get $club "created_at")
+                   "member_count" $member-count}))))))
+
 
 ;; ── 동호회 생성 (슈퍼어드민 전용) ───────────────────────────────────
 (server-post "/api/clubs"
@@ -35,8 +44,9 @@
       (let [$body (json-parse (server-req-body $req))
             $slug (get $body "slug")
             $name (get $body "name")]
-        (if (or (nil-or-empty? $slug) (nil-or-empty? $name))
-          (res-err "slug, name 필수")
+        (if (or (nil-or-empty? (str-trim $slug)) (nil-or-empty? (str-trim $name))
+                (str-contains $slug " ") (< (count $slug) 2))
+          (res-err "slug, name 필수 (공백 없음, 최소 2자)")
           (let [$existing (db-query DB "SELECT id FROM clubs WHERE slug=?" [$slug])]
             (if (not (empty? $existing))
               (res-err "이미 사용 중인 slug입니다")

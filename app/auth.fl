@@ -127,7 +127,7 @@
   (fn [$req]
     (let [$uid (get-uid $req)]
       (if (nil-or-empty? $uid) (res-401)
-        (let [$rows (db-query DB "SELECT * FROM members WHERE id=?" [$uid])]
+        (let [$rows (db-query DB "SELECT id, club_id, name, phone, email, blood_type, bike_model, role, level, zen_points, total_distance_km, ride_count, join_date, status, created_at FROM members WHERE id=? AND deleted_at IS NULL" [$uid])]
           (if (empty? $rows) (res-404) (res-ok (first $rows))))))))
 
 ;; ── dclub-chat 호환 userinfo 엔드포인트 ──────────────────────────
