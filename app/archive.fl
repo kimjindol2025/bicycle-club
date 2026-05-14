@@ -33,7 +33,7 @@
                              "ride_id"    $ride-id
                              "member_id"  $uid
                              "event_type" $event-type
-                             "payload"    (if (= (type $payload) "string") $payload (json-stringify $payload))
+                             "payload"    (if (nil? $payload) nil (json-stringify $payload))
                              "logged_at"  (now-iso)}]
             (db-exec DB "INSERT INTO activity_logs (id,club_id,ride_id,member_id,event_type,payload,logged_at) VALUES (?,?,?,?,?,?,?)"
                      [(get $new "id") (get $new "club_id") (get $new "ride_id") (get $new "member_id")

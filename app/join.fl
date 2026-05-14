@@ -1,5 +1,5 @@
 ;; ── 가입 신청 (비인증 — 누구나) ──────────────────────────────
-(server-post "/api/:slug/join-request"
+(server-post "/api/:slug/join-requests"
   (fn [$req]
     (let [$slug (get (get $req "params") "slug")
           $club (get-club-by-slug $slug)]
