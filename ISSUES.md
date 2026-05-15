@@ -10,7 +10,7 @@
 - **위치**: `app/finance.fl` 전체
 - **문제**: `server.fl`에서 로드하지 않음. `finance_entries` 테이블도 `db.fl`에 없음. `dues.fl`이 이미 대체 구현.
 - **수정**: 파일 삭제 또는 `server.fl`에서 완전 제거
-- **상태**: ✅ 완료 (finance.fl 파일 없음, 2026-05-15 검증)
+- **상태**: ✅ 완료 (finance.fl 파일 없음, 2026-05-15 검증 완료)
 
 ---
 
@@ -24,7 +24,7 @@
          (if (empty? $r) nil (get (first $r) "id")))
   ```
 - **수정**: `(get-uid $req)` 또는 토큰 직접 조회 헬퍼 함수로 통일
-- **상태**: ✅ 완료 (render.fl 93-96줄에 `token->uid` 헬퍼 정의, 5곳에서 호출, 2026-05-15 검증)
+- **상태**: ✅ 완료 (render.fl 93-96줄에 `token->uid` 헬퍼 정의, 5곳에서 호출, 2026-05-15 검증 완료)
 
 ---
 
@@ -32,7 +32,7 @@
 - **위치**: `app/archive.fl` 라인 77
 - **문제**: `exif_data` 컬럼을 INSERT하지만 `db.fl`의 photos 테이블 정의에 해당 컬럼 없음 → 런타임 오류 발생
 - **수정**: `db.fl` photos 테이블에 `exif_data TEXT` 추가, 또는 archive.fl에서 해당 필드 제거
-- **상태**: ✅ 완료 (archive.fl INSERT에서 exif_data 필드 없음, 2026-05-15 검증)
+- **상태**: ✅ 완료 (archive.fl INSERT에서 exif_data 필드 없음, 2026-05-15 검증 완료)
 
 ---
 
@@ -50,7 +50,7 @@
     (let [$months (calc-months-since $join-date)]
       (+ (* $ride-count 10) (* $distance 0.5) (* $months 5))))
   ```
-- **상태**: ✅ 완료 (auth.fl 73-76줄: join-date가 months-since 함수에 전달됨, 2026-05-15 검증)
+- **상태**: ✅ 완료 (auth.fl 73-76줄: join-date가 months-since 함수에 전달됨, 2026-05-15 검증 완료)
 
 ---
 
@@ -58,7 +58,7 @@
 - **위치**: `app/courses.fl` 라인 47, 80
 - **문제**: `course_manager?` (snake_case) 호출 — FreeLang v11 규칙은 kebab-case
 - **수정**: `course_manager?` → `course-manager?`
-- **상태**: ✅ 완료 (courses.fl 47, 80줄 모두 `course-manager?` kebab-case 사용, 2026-05-15 검증)
+- **상태**: ✅ 완료 (courses.fl 47, 80줄 모두 `course-manager?` kebab-case 사용, 2026-05-15 검증 완료)
 
 ---
 
@@ -84,7 +84,7 @@
 - **위치**: `app/attendance.fl` 라인 3~7
 - **문제**: `$cos 0.73` — 위도 43도 기준 값. 서울 위도 37.5도 기준은 `cos(37.5°) ≈ 0.793`이 맞음. 현재 값으로 경도 거리 약 8% 짧게 계산 → 반경 밖 사람도 자동 체크인 가능
 - **수정**: `(define COS-LAT 0.793)` 으로 변경
-- **상태**: ✅ 완료 (attendance.fl 6줄: $cos 0.793, 2026-05-15 검증)
+- **상태**: ✅ 완료 (attendance.fl 6줄: $cos 0.793, 2026-05-15 검증 완료)
 
 ---
 
@@ -92,7 +92,7 @@
 - **위치**: `app/dues.fl` 라인 13~19
 - **문제**: 회원 목록과 납부 목록을 각각 쿼리 후 FreeLang에서 `filter`로 결합 → 회원 증가 시 O(n²)
 - **수정**: SQL `LEFT JOIN` 한 번으로 처리
-- **상태**: ✅ 완료 (dues.fl 11-36줄: LEFT JOIN + COALESCE 구현됨, 2026-05-15 검증)
+- **상태**: ✅ 완료 (dues.fl 11-36줄: LEFT JOIN + COALESCE 구현됨, 2026-05-15 검증 완료)
 
 ---
 
@@ -100,7 +100,7 @@
 - **위치**: `app/clubs.fl` 라인 92~130
 - **문제**: `/api/:slug/stats`와 `/api/clubs/:slug/stats` 두 엔드포인트가 동일한 DB 쿼리 3개를 중복 실행
 - **수정**: 내부 헬퍼 함수 `(defn get-club-stats [$club-id] ...)` 추출
-- **상태**: ✅ 완료 (clubs.fl 102줄: get-club-stats 헬퍼 정의, 두 엔드포인트가 호출, 2026-05-15 검증)
+- **상태**: ✅ 완료 (clubs.fl 102줄: get-club-stats 헬퍼 정의, 두 엔드포인트가 호출, 2026-05-15 검증 완료)
 
 ---
 
