@@ -37,7 +37,18 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
 .feed-head{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
 .avatar{width:32px;height:32px;border-radius:50%;background:#238636;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;flex-shrink:0}
 .feed-photo{width:100%;max-height:280px;object-fit:cover}
-.rank1{color:#ffd700}.rank2{color:#c0c0c0}.rank3{color:#cd7f32}")
+.rank1{color:#ffd700}.rank2{color:#c0c0c0}.rank3{color:#cd7f32}
+.pg-top{padding-top:40px}
+.text-center{text-align:center}
+.mb-6{margin-bottom:24px}
+.mb-2{margin-bottom:8px}
+.mb-5{margin-bottom:4px}
+.c-blue{color:#58a6ff}
+.c-gray{color:#8b949e;font-size:13px}
+.mt-5{margin-top:20px}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.btn-sm{font-size:11px;padding:4px 10px}
+.flex-gap{display:flex;gap:6px;flex-shrink:0;margin-left:8px}")
 
 ;; ── 인증 헬퍼 ───────────────────────────────────────────────
 (defn token->uid [$token]
@@ -100,23 +111,23 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
          "<meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
          "<meta http-equiv='Content-Security-Policy' content=\"style-src 'self' 'unsafe-inline';\">"
          "<title>자전거 동호회</title><style>" CSS "</style></head><body>"
-         "<div class='app'><div class='pg' style='padding-top:40px'>"
-         "<div style='text-align:center;margin-bottom:24px'>"
-         "<svg width='48' height='48' viewBox='0 0 24 24' fill='#58a6ff' style='margin-bottom:8px'><circle cx='5.5' cy='17.5' r='3.5'/><circle cx='18.5' cy='17.5' r='3.5'/><path d='M15 6H9l-3 8h12l-3-8z' fill='none' stroke='#58a6ff' stroke-width='1.5'/></svg>"
-         "<h2 style='color:#58a6ff;margin-bottom:4px'>자전거 동호회</h2>"
-         "<p style='color:#8b949e;font-size:13px'>동호회를 선택하거나 주소를 입력하세요</p></div>"
+         "<div class='app'><div class='pg pg-top'>"
+         "<div class='text-center mb-6'>"
+         "<svg width='48' height='48' viewBox='0 0 24 24' fill='#58a6ff' class='mb-2'><circle cx='5.5' cy='17.5' r='3.5'/><circle cx='18.5' cy='17.5' r='3.5'/><path d='M15 6H9l-3 8h12l-3-8z' fill='none' stroke='#58a6ff' stroke-width='1.5'/></svg>"
+         "<h2 class='c-blue mb-5'>자전거 동호회</h2>"
+         "<p class='c-gray'>동호회를 선택하거나 주소를 입력하세요</p></div>"
          (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-err'>" (h $msg) "</div>") "")
          "<form method='GET' action='/'>"
-         "<input name='slug' placeholder='동호회 주소 (예: hangang-riders)' style='text-align:center' />"
+         "<input name='slug' placeholder='동호회 주소 (예: hangang-riders)' class='text-center' />"
          "<button type='submit' class='btn btn-p btn-w'>접속</button></form>"
-         "<div style='margin-top:20px'>"
+         "<div class='mt-5'>"
          (str-join "" (map (fn [$c]
-           (str "<div class='card' style='display:flex;justify-content:space-between;align-items:center'>"
+           (str "<div class='card flex-between'>"
                 "<div><h3>" (h (get $c "name")) "</h3>"
                 "<p>" (h (or (get $c "location") "")) "</p></div>"
-                "<div style='display:flex;gap:6px;flex-shrink:0;margin-left:8px'>"
-                "<a href='/?slug=" (h (get $c "slug")) "' class='btn btn-s' style='font-size:11px;padding:4px 10px'>접속</a>"
-                "<a href='/join-form?slug=" (h (get $c "slug")) "' class='btn btn-p' style='font-size:11px;padding:4px 10px'>가입신청</a>"
+                "<div class='flex-gap'>"
+                "<a href='/?slug=" (h (get $c "slug")) "' class='btn btn-s btn-sm'>접속</a>"
+                "<a href='/join-form?slug=" (h (get $c "slug")) "' class='btn btn-p btn-sm'>가입신청</a>"
                 "</div></div>")) $clubs))
          "</div></div></div></body></html>")))
 
