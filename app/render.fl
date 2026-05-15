@@ -48,7 +48,46 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
 .mt-5{margin-top:20px}
 .flex-between{display:flex;justify-content:space-between;align-items:center}
 .btn-sm{font-size:11px;padding:4px 10px}
-.flex-gap{display:flex;gap:6px;flex-shrink:0;margin-left:8px}")
+.flex-gap{display:flex;gap:6px;flex-shrink:0;margin-left:8px}
+.h3-sub{font-size:13px;color:#8b949e;margin-bottom:10px}
+.hd-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.hd-title{font-size:15px}
+.btn-add{font-size:12px;padding:5px 12px}
+.btn-add-block{font-size:12px;padding:5px 12px;margin-bottom:10px;display:inline-block}
+.form-il{display:inline}
+.form-il-ml{display:inline;margin-left:8px}
+.btn-xs1{font-size:11px;padding:2px 8px}
+.btn-xs2{font-size:11px;padding:1px 8px}
+.btn-xs3{font-size:11px;padding:3px 10px}
+.hr-sep{border-color:#30363d;margin:16px 0}
+.hr-sep-sm{border-color:#30363d;margin:14px 0}
+.rank-row{display:flex;align-items:center;gap:10px}
+.rank-no{font-size:16px;min-width:22px}
+.rank-dist{font-size:11px;color:#8b949e}
+.feed-wrap{padding:8px 12px}
+.feed-act{padding:4px 12px 10px;display:flex;align-items:center;gap:10px}
+.feed-name{font-size:13px;font-weight:600}
+.feed-dt{font-size:11px;color:#8b949e}
+.feed-lk{color:#8b949e;font-size:12px}
+.card-flex{display:flex;align-items:center;gap:10px}
+.post-meta{font-size:11px}
+.badge-cnt{background:#b91c1c;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px}
+.req-name{font-weight:600;font-size:13px}
+.req-sub{font-size:11px;color:#8b949e}
+.req-msg{font-size:12px;margin:4px 0}
+.req-act{display:flex;gap:6px;margin-top:6px}
+.form-mt{margin-top:12px}
+.pg-login{font-size:14px;margin-bottom:10px}
+.login-link{margin-top:10px;text-align:center}
+.link-blue{color:#58a6ff;font-size:13px}
+.join-title{color:#58a6ff;margin-bottom:4px}
+.join-sub{color:#8b949e;font-size:13px;margin-bottom:16px}
+.join-back{display:block;text-align:center;color:#8b949e;font-size:13px;margin-top:10px}
+.textarea-fix{resize:none}
+.pg-24{padding-top:24px}
+.my-dist{margin-top:6px}
+.my-role{font-size:11px;color:#8b949e;margin-top:4px}
+.link-none{text-decoration:none}")
 
 ;; ── 인증 헬퍼 ───────────────────────────────────────────────
 (defn token->uid [$token]
@@ -143,7 +182,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
          "<div class='box'><div class='n'>" $m-count "</div><div class='l'>회원</div></div>"
          "<div class='box'><div class='n'>" $c-count "</div><div class='l'>코스</div></div>"
          "</div>"
-         "<h3 style='font-size:13px;color:#8b949e;margin-bottom:10px'>예정 라이딩</h3>"
+         "<h3 class='h3-sub'>예정 라이딩</h3>"
          (if (empty? $rides)
            "<div class='card'><p>예정된 라이딩 없음</p></div>"
            (str-join "" (map (fn [$r]
@@ -156,10 +195,10 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
   (let [$club-id (get $club "id")
         $rides   (db-query DB "SELECT * FROM rides WHERE club_id=? AND deleted_at IS NULL ORDER BY scheduled_at DESC" [$club-id])]
     (str (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-ok'>" (h $msg) "</div>") "")
-         "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:12px'>"
-         "<strong style='font-size:15px'>라이딩 일정</strong>"
+         "<div class='hd-row'>"
+         "<strong class='hd-title'>라이딩 일정</strong>"
          (if (not (nil-or-empty? $uid))
-           (str "<a href='/ride-form?slug=" $slug "&token=" $token "' class='btn btn-p' style='font-size:12px;padding:5px 12px'>+ 등록</a>")
+           (str "<a href='/ride-form?slug=" $slug "&token=" $token "' class='btn btn-p' class='btn-add'>+ 등록</a>")
            "")
          "</div>"
          (if (empty? $rides)
@@ -170,11 +209,11 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                     "<p>" (h (get $r "scheduled_at")) (if (not (nil-or-empty? (get $r "meet_point"))) (str " · " (h (get $r "meet_point"))) "") "</p>"
                     "<span class='badge " (if (= (get $r "status") "open") "g" "b") "'>" (h (get $r "status")) "</span>"
                     (if (and (not (nil-or-empty? $uid)) (= (get $r "status") "open"))
-                      (str "<form method='POST' action='/action/join-ride' style='display:inline;margin-left:8px'>"
+                      (str "<form method='POST' action='/action/join-ride' class='form-il-ml'>"
                            "<input type='hidden' name='slug' value='" $slug "'>"
                            "<input type='hidden' name='token' value='" $token "'>"
                            "<input type='hidden' name='ride_id' value='" $rid "'>"
-                           "<button type='submit' class='btn btn-p' style='font-size:11px;padding:2px 8px'>참가</button></form>")
+                           "<button type='submit' class='btn btn-p' class='btn-xs1'>참가</button></form>")
                       "")
                     "</div>"))) $rides))))))
 
@@ -183,10 +222,10 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
   (let [$club-id (get $club "id")
         $posts   (db-query DB "SELECT f.*,m.name as mname FROM feed_posts f LEFT JOIN members m ON m.id=f.member_id WHERE f.club_id=? AND f.deleted_at IS NULL ORDER BY f.created_at DESC LIMIT 30" [$club-id])]
     (str (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-ok'>" (h $msg) "</div>") "")
-         "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:12px'>"
-         "<strong style='font-size:15px'>피드</strong>"
+         "<div class='hd-row'>"
+         "<strong class='hd-title'>피드</strong>"
          (if (not (nil-or-empty? $uid))
-           (str "<a href='/feed-form?slug=" $slug "&token=" $token "' class='btn btn-p' style='font-size:12px;padding:5px 12px'>+ 올리기</a>")
+           (str "<a href='/feed-form?slug=" $slug "&token=" $token "' class='btn btn-p' class='btn-add'>+ 올리기</a>")
            "")
          "</div>"
          (if (empty? $posts)
@@ -197,23 +236,23 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                (str "<div class='feed-card'>"
                     "<div class='feed-head'>"
                     "<div class='avatar'>" (str-slice $pname 0 1) "</div>"
-                    "<div><div style='font-size:13px;font-weight:600'>" (h $pname) "</div>"
-                    "<div style='font-size:11px;color:#8b949e'>" (str-slice (or (get $p "created_at") "") 0 10) "</div></div></div>"
+                    "<div><div class='feed-name'>" (h $pname) "</div>"
+                    "<div class='feed-dt'>" (str-slice (or (get $p "created_at") "") 0 10) "</div></div></div>"
                     (if (not (nil-or-empty? (get $p "photo_url")))
                       (str "<img class='feed-photo' src='" (h (get $p "photo_url")) "' />")
                       "")
                     (if (not (nil-or-empty? (get $p "content")))
-                      (str "<div style='padding:8px 12px'>" (h (get $p "content")) "</div>")
+                      (str "<div class='feed-wrap'>" (h (get $p "content")) "</div>")
                       "")
-                    "<div style='padding:4px 12px 10px;display:flex;align-items:center;gap:10px'>"
-                    "<span style='color:#8b949e;font-size:12px'>❤ " (or (get $p "likes_count") 0) "</span>"
+                    "<div class='feed-act'>"
+                    "<span class='feed-lk'>❤ " (or (get $p "likes_count") 0) "</span>"
                     (if (not (nil-or-empty? $uid))
-                      (str "<form method='POST' action='/action/like' style='display:inline'>"
+                      (str "<form method='POST' action='/action/like' class='form-il'>"
                            "<input type='hidden' name='slug' value='" $slug "'>"
                            "<input type='hidden' name='token' value='" $token "'>"
                            "<input type='hidden' name='post_id' value='" $pid "'>"
                            "<input type='hidden' name='tab' value='feed'>"
-                           "<button type='submit' class='btn btn-s' style='font-size:11px;padding:1px 8px'>좋아요</button></form>")
+                           "<button type='submit' class='btn btn-s' class='btn-xs2'>좋아요</button></form>")
                       "")
                     "</div></div>"))) $posts))))))
 
@@ -223,30 +262,30 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
         $leaders  (db-query DB "SELECT name,level,zen_points,total_distance_km,ride_count FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL ORDER BY zen_points DESC LIMIT 10" [$club-id])
         $contests (db-query DB "SELECT * FROM contests WHERE club_id=? AND deleted_at IS NULL ORDER BY start_date DESC" [$club-id])
         $courses  (db-query DB "SELECT * FROM courses WHERE club_id=? AND deleted_at IS NULL ORDER BY created_at DESC" [$club-id])]
-    (str "<h3 style='font-size:15px;margin-bottom:10px'>ZEN 랭킹</h3>"
+    (str "<h3 class='h3-title'>ZEN 랭킹</h3>"
          (if (empty? $leaders)
            "<div class='card'><p>아직 랭킹 없음</p></div>"
            (str-join "" (map-indexed (fn [$i $m]
              (let [$rclass (cond (= $i 0) "rank1" (= $i 1) "rank2" (= $i 2) "rank3" true "")]
-               (str "<div class='card' style='display:flex;align-items:center;gap:10px'>"
-                    "<strong class='" $rclass "' style='font-size:16px;min-width:22px'>" (+ $i 1) "</strong>"
+               (str "<div class='card' class='card rank-row'>"
+                    "<strong class='" $rclass "' class='rank-no'>" (+ $i 1) "</strong>"
                     "<div><div>" (h (get $m "name")) " <span class='badge b'>" (or (get $m "level") "ZEN-1") "</span></div>"
-                    "<div style='font-size:11px;color:#8b949e'>"
+                    "<div class='feed-dt'>"
                     (int (or (get $m "total_distance_km") 0)) "km · " (or (get $m "ride_count") 0) "회</div></div></div>")))
            $leaders)))
-         "<h3 style='font-size:15px;margin:16px 0 10px'>대회</h3>"
+         "<h3 class='h3-title-top'>대회</h3>"
          (if (and (not (nil-or-empty? $uid)) (admin? $uid))
-           (str "<a href='/contest-form?slug=" $slug "&token=" $token "' class='btn btn-p' style='font-size:12px;padding:5px 12px;margin-bottom:10px;display:inline-block'>+ 대회 만들기</a>")
+           (str "<a href='/contest-form?slug=" $slug "&token=" $token "' class='btn btn-p' class='btn btn-p btn-add-block'>+ 대회 만들기</a>")
            "")
          (if (empty? $contests)
            "<div class='card'><p>등록된 대회 없음</p></div>"
            (str-join "" (map (fn [$c]
-             (str "<a href='/contest?slug=" $slug "&id=" (get $c "id") "&token=" $token "' style='text-decoration:none'>"
+             (str "<a href='/contest?slug=" $slug "&id=" (get $c "id") "&token=" $token "' class='link-none'>"
                   "<div class='card'><h3>" (h (get $c "title")) "</h3>"
                   "<p>" (or (get $c "start_date") "") (if (not (nil-or-empty? (get $c "end_date"))) (str " ~ " (get $c "end_date")) "") "</p>"
                   "<span class='badge " (if (= (get $c "status") "open") "g" "b") "'>" (h (get $c "status")) "</span>"
                   "</div></a>")) $contests)))
-         "<h3 style='font-size:15px;margin:16px 0 10px'>코스</h3>"
+         "<h3 class='h3-title-top'>코스</h3>"
          (if (empty? $courses)
            "<div class='card'><p>등록된 코스 없음</p></div>"
            (str-join "" (map (fn [$c]
@@ -259,24 +298,24 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
         $posts   (db-query DB "SELECT * FROM posts WHERE club_id=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC LIMIT 20" [$club-id])]
     (str (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-ok'>" (h $msg) "</div>") "")
          ;; 게시판
-         "<h3 style='font-size:15px;margin-bottom:10px'>게시판</h3>"
+         "<h3 class='h3-title'>게시판</h3>"
          (if (empty? $posts)
            "<div class='card'><p>게시글 없음</p></div>"
            (str-join "" (map (fn [$p]
              (str "<div class='card'><h3>" (if (= (get $p "pinned") 1) "📌 " "") (h (get $p "title")) "</h3>"
-                  "<p style='font-size:11px'>" (h (or (get $p "category") "")) " · " (str-slice (or (get $p "created_at") "") 0 10) "</p></div>")) $posts)))
+                  "<p class='post-meta'>" (h (or (get $p "category") "")) " · " (str-slice (or (get $p "created_at") "") 0 10) "</p></div>")) $posts)))
          ;; 내정보 / 로그인
-         "<hr style='border-color:#30363d;margin:16px 0'>"
+         "<hr class='hr-sep'>"
          (if (nil-or-empty? $uid)
            ;; 로그인 폼
-           (str "<h3 style='font-size:14px;margin-bottom:10px'>로그인</h3>"
+           (str "<h3 class='pg-login'>로그인</h3>"
                 "<form method='POST' action='/action/login'>"
                 "<input type='hidden' name='slug' value='" $slug "'>"
                 "<input name='name' placeholder='이름' required />"
                 "<input name='phone' placeholder='전화번호 (선택)' />"
                 "<button type='submit' class='btn btn-p btn-w'>로그인</button></form>"
-                "<div style='margin-top:10px;text-align:center'>"
-                "<a href='/join-form?slug=" $slug "' style='color:#58a6ff;font-size:13px'>가입 신청하기 →</a></div>")
+                "<div class='login-link'>"
+                "<a href='/join-form?slug=" $slug "' class='link-blue'>가입 신청하기 →</a></div>")
            ;; 내 정보
            (let [$me-rows (db-query DB "SELECT * FROM members WHERE id=? AND deleted_at IS NULL" [$uid])
                  $me      (if (empty? $me-rows) nil (first $me-rows))
@@ -285,38 +324,38 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                  $total-e (or (get (first $fin) "total") 0)
                  $m-cnt   (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
                  $per     (if (> $m-cnt 0) (int (/ $total-e $m-cnt)) 0)]
-             (str "<h3 style='font-size:14px;margin-bottom:10px'>내 정보</h3>"
+             (str "<h3 class='pg-login'>내 정보</h3>"
                   "<div class='card'>"
                   "<h3>" (h (get $me "name")) " <span class='badge b'>" (or (get $me "level") "ZEN-1") "</span></h3>"
-                  "<p style='margin-top:6px'>" (int (or (get $me "total_distance_km") 0)) "km · " (or (get $me "ride_count") 0) "회 참가</p>"
-                  "<p style='font-size:11px;color:#8b949e;margin-top:4px'>역할: " (h (or (get $me "role") "")) "</p></div>"
+                  "<p class='my-dist'>" (int (or (get $me "total_distance_km") 0)) "km · " (or (get $me "ride_count") 0) "회 참가</p>"
+                  "<p class='my-role'>역할: " (h (or (get $me "role") "")) "</p></div>"
                   "<div class='card'><p>이달 지출: " $total-e "원</p><p>인당 분담: " $per "원</p></div>"
                   ;; 관리자: 가입 신청 대기
                   (if (admin? $uid)
                     (let [$reqs (db-query DB "SELECT * FROM join_requests WHERE club_id=? AND status='pending' ORDER BY created_at DESC" [$club-id])]
-                      (str "<hr style='border-color:#30363d;margin:14px 0'>"
-                           "<h3 style='font-size:14px;margin-bottom:8px'>가입 신청 대기 <span style='background:#b91c1c;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px'>" (count $reqs) "</span></h3>"
+                      (str "<hr class='hr-sep-sm'>"
+                           "<h3 class='pg-login'>가입 신청 대기 <span class='badge-cnt'>" (count $reqs) "</span></h3>"
                            (if (empty? $reqs)
-                             "<p style='color:#8b949e;font-size:12px'>대기 중인 신청 없음</p>"
+                             "<p class='feed-lk'>대기 중인 신청 없음</p>"
                              (str-join "" (map (fn [$r]
                                (str "<div class='req-card'>"
-                                    "<div style='font-weight:600;font-size:13px'>" (h (get $r "name")) "</div>"
-                                    "<div style='font-size:11px;color:#8b949e'>" (h (or (get $r "phone") "")) (if (not (nil-or-empty? (get $r "bike_model"))) (str " · " (h (get $r "bike_model"))) "") "</div>"
-                                    (if (not (nil-or-empty? (get $r "message"))) (str "<div style='font-size:12px;margin:4px 0'>" (h (get $r "message")) "</div>") "")
-                                    "<div style='display:flex;gap:6px;margin-top:6px'>"
-                                    "<form method='POST' action='/action/approve-join' style='display:inline'>"
+                                    "<div class='req-name'>" (h (get $r "name")) "</div>"
+                                    "<div class='feed-dt'>" (h (or (get $r "phone") "")) (if (not (nil-or-empty? (get $r "bike_model"))) (str " · " (h (get $r "bike_model"))) "") "</div>"
+                                    (if (not (nil-or-empty? (get $r "message"))) (str "<div class='req-msg'>" (h (get $r "message")) "</div>") "")
+                                    "<div class='req-act'>"
+                                    "<form method='POST' action='/action/approve-join' class='form-il'>"
                                     "<input type='hidden' name='slug' value='" $slug "'>"
                                     "<input type='hidden' name='token' value='" $token "'>"
                                     "<input type='hidden' name='req_id' value='" (get $r "id") "'>"
-                                    "<button type='submit' class='btn btn-p' style='font-size:11px;padding:3px 10px'>✅ 승인</button></form>"
-                                    "<form method='POST' action='/action/reject-join' style='display:inline'>"
+                                    "<button type='submit' class='btn btn-p' class='btn-xs3'>✅ 승인</button></form>"
+                                    "<form method='POST' action='/action/reject-join' class='form-il'>"
                                     "<input type='hidden' name='slug' value='" $slug "'>"
                                     "<input type='hidden' name='token' value='" $token "'>"
                                     "<input type='hidden' name='req_id' value='" (get $r "id") "'>"
-                                    "<button type='submit' class='btn btn-d' style='font-size:11px;padding:3px 10px'>❌ 거절</button></form>"
+                                    "<button type='submit' class='btn btn-d' class='btn-xs3'>❌ 거절</button></form>"
                                     "</div></div>")) $reqs)))))
                     "")
-                  "<form method='POST' action='/action/logout' style='margin-top:12px'>"
+                  "<form method='POST' action='/action/logout' class='form-mt'>"
                   "<input type='hidden' name='slug' value='" $slug "'>"
                   "<button type='submit' class='btn btn-d btn-w'>로그아웃</button></form>"))))))
 
@@ -331,9 +370,9 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
           (str "<!DOCTYPE html><html lang='ko'><head><meta charset='UTF-8'>"
                "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                "<title>가입 신청</title><style>" CSS "</style></head><body>"
-               "<div class='app'><div class='pg' style='padding-top:24px'>"
-               "<h2 style='color:#58a6ff;margin-bottom:4px'>가입 신청</h2>"
-               "<p style='color:#8b949e;font-size:13px;margin-bottom:16px'>" (h (get $club "name")) "</p>"
+               "<div class='app'><div class='pg' class='pg-24'>"
+               "<h2 class='join-title'>가입 신청</h2>"
+               "<p class='join-sub'>" (h (get $club "name")) "</p>"
                (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-err'>" (h $msg) "</div>") "")
                "<form method='POST' action='/action/join-request'>"
                "<input type='hidden' name='slug' value='" $slug "'>"
@@ -344,9 +383,9 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                "<option value='A'>A형</option><option value='B'>B형</option>"
                "<option value='AB'>AB형</option><option value='O'>O형</option></select>"
                "<input name='bike_model' placeholder='자전거 기종 (예: Trek Domane)' />"
-               "<textarea name='message' placeholder='가입 인사 (선택)' rows='3' style='resize:none'></textarea>"
+               "<textarea name='message' placeholder='가입 인사 (선택)' rows='3' class='textarea-fix'></textarea>"
                "<button type='submit' class='btn btn-p btn-w'>신청하기</button></form>"
-               "<a href='/?slug=" $slug "' style='display:block;text-align:center;color:#8b949e;font-size:13px;margin-top:10px'>← 돌아가기</a>"
+               "<a href='/?slug=" $slug "' class='join-back'>← 돌아가기</a>"
                "</div></div></body></html>"))))))
 
 ;; ── 메인 GET 라우트 ───────────────────────────────────────────
