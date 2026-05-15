@@ -15,10 +15,11 @@
                     [$club-id $name])]
               (if (not (empty? $exist-member))
                 (res-err "이미 가입된 회원입니다")
-                ;; 대기중 신청 중복 확인
-                (let [$exist-req (db-query DB
-                        "SELECT id FROM join_requests WHERE club_id=? AND name=? AND status='pending'"
-                        [$club-id $name])]
+                ;; 대기중 신청 중복 확인 (name 또는 phone)
+                (let [$phone     (get $body "phone")
+                      $exist-req (if (nil-or-empty? $phone)
+                        (db-query DB "SELECT id FROM join_requests WHERE club_id=? AND name=? AND status='pending'" [$club-id $name])
+                        (db-query DB "SELECT id FROM join_requests WHERE club_id=? AND (name=? OR phone=?) AND status='pending'" [$club-id $name $phone]))]
                   (if (not (empty? $exist-req))
                     (res-err "이미 승인 대기 중인 신청이 있습니다")
                     (let [$new {"id"         (str "jr-" (now-ms))

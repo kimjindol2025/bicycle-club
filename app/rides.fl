@@ -7,13 +7,16 @@
           $status (get (get $req "query") "status")]
       (if (nil? $club) (res-404)
         (if (and (nil-or-empty? $uid) (not (superadmin? $req))) (res-401)
+          (if (and (not (nil-or-empty? $uid))
+                   (not (= (get-club-id $uid) (get $club "id")))
+                   (not (superadmin? $req))) (res-401)
           (let [$club-id (get $club "id")
                 $sql     (if (nil-or-empty? $status)
                            "SELECT * FROM rides WHERE club_id=? AND deleted_at IS NULL ORDER BY scheduled_at ASC"
                            "SELECT * FROM rides WHERE club_id=? AND status=? AND deleted_at IS NULL ORDER BY scheduled_at ASC")
                 $params  (if (nil-or-empty? $status) [$club-id] [$club-id $status])
                 $rows    (db-query DB $sql $params)]
-            (res-ok $rows)))))))
+            (res-ok $rows))))))))
 
 ;; ── 라이딩 상세 ──────────────────────────────────────────────────
 (server-get "/api/:slug/rides/:id"

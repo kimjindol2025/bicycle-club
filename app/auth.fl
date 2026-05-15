@@ -47,6 +47,9 @@
 (defn admin? [$uid]
   (= (get-role $uid) "admin"))
 
+(defn club-admin? [$uid $club]
+  (and (admin? $uid) (= (get-club-id $uid) (get $club "id"))))
+
 (defn treasurer? [$uid]
   (let [$r (get-role $uid)]
     (or (= $r "admin") (= $r "treasurer"))))
@@ -149,5 +152,5 @@
   (fn [$req]
     (let [$club-count (count (db-query DB "SELECT id FROM clubs WHERE deleted_at IS NULL" []))
           $member-count (count (db-query DB "SELECT id FROM members WHERE deleted_at IS NULL" []))]
-      (res-ok {"status" "ok" "port" 30320 "app" "bicycle-club"
+      (res-ok {"status" "ok" "service" "bicycle-club" "port" 30320
                "clubs" $club-count "members" $member-count}))))

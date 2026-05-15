@@ -43,7 +43,7 @@
           $is-super (superadmin? $req)
           $club    (get-club-by-slug $slug)]
       (if (nil? $club) (res-404)
-        (if (and (not $is-super) (or (nil-or-empty? $uid) (not (admin? $uid)))) (res-403)
+        (if (and (not $is-super) (or (nil-or-empty? $uid) (not (club-admin? $uid $club)))) (res-403)
           (let [$club-id (get $club "id")
                 $body    (json-parse (server-req-body $req))
                 $name    (get $body "name")]
