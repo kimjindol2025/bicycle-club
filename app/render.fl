@@ -126,8 +126,8 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                 "<div><h3>" (h (get $c "name")) "</h3>"
                 "<p>" (h (or (get $c "location") "")) "</p></div>"
                 "<div class='flex-gap'>"
-                "<a href='/?slug=" (h (get $c "slug")) "' class='btn btn-s btn-sm'>접속</a>"
-                "<a href='/join-form?slug=" (h (get $c "slug")) "' class='btn btn-p btn-sm'>가입신청</a>"
+                "<a href='/?slug=" (get $c "slug") "' class='btn btn-s btn-sm'>접속</a>"
+                "<a href='/join-form?slug=" (get $c "slug") "' class='btn btn-p btn-sm'>가입신청</a>"
                 "</div></div>")) $clubs))
          "</div></div></div></body></html>")))
 
