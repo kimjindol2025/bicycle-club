@@ -20,7 +20,6 @@
 (println "   포트:       30320")
 (println "   DB:         /root/kim/bicycle-club/data/bicycle.sqlite")
 (println "   Gogs:       https://gogs.dclub.kr/kim/bicycle-club")
-(println "   슈퍼어드민: SUPER_ADMIN_TOKEN 환경변수로 설정")
 (println "")
 (println "   API 구조: /api/:club-slug/...")
 (println "   플랫폼:   /api/platform/stats  /api/clubs")
