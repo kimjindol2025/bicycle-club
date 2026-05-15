@@ -116,7 +116,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
 (defn render-nav [$slug $token $cur]
   (defn nav-a [$tab $label $icon]
     (str "<a href='" (bc-url $slug $tab $token "") "' class='" (if (= $cur $tab) "on" "") "'>"
-         "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>" $icon "</svg>"
+         "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>" $icon "</svg>"
          $label "</a>"))
   (str "<nav class='nav'>"
        (nav-a "home"    "홈"    "<path d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>")
