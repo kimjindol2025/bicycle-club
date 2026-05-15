@@ -198,7 +198,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
          "<div class='hd-row'>"
          "<strong class='hd-title'>라이딩 일정</strong>"
          (if (not (nil-or-empty? $uid))
-           (str "<a href='/ride-form?slug=" $slug "&token=" $token "' class='btn btn-p' class='btn-add'>+ 등록</a>")
+           (str "<a href='/ride-form?slug=" $slug "&token=" $token "' class='btn btn-p btn-add'>+ 등록</a>")
            "")
          "</div>"
          (if (empty? $rides)
@@ -213,7 +213,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                            "<input type='hidden' name='slug' value='" $slug "'>"
                            "<input type='hidden' name='token' value='" $token "'>"
                            "<input type='hidden' name='ride_id' value='" $rid "'>"
-                           "<button type='submit' class='btn btn-p' class='btn-xs1'>참가</button></form>")
+                           "<button type='submit' class='btn btn-p btn-xs1'>참가</button></form>")
                       "")
                     "</div>"))) $rides))))))
 
@@ -225,7 +225,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
          "<div class='hd-row'>"
          "<strong class='hd-title'>피드</strong>"
          (if (not (nil-or-empty? $uid))
-           (str "<a href='/feed-form?slug=" $slug "&token=" $token "' class='btn btn-p' class='btn-add'>+ 올리기</a>")
+           (str "<a href='/feed-form?slug=" $slug "&token=" $token "' class='btn btn-p btn-add'>+ 올리기</a>")
            "")
          "</div>"
          (if (empty? $posts)
@@ -252,7 +252,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                            "<input type='hidden' name='token' value='" $token "'>"
                            "<input type='hidden' name='post_id' value='" $pid "'>"
                            "<input type='hidden' name='tab' value='feed'>"
-                           "<button type='submit' class='btn btn-s' class='btn-xs2'>좋아요</button></form>")
+                           "<button type='submit' class='btn btn-s btn-xs2'>좋아요</button></form>")
                       "")
                     "</div></div>"))) $posts))))))
 
@@ -275,7 +275,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
            $leaders)))
          "<h3 class='h3-title-top'>대회</h3>"
          (if (and (not (nil-or-empty? $uid)) (admin? $uid))
-           (str "<a href='/contest-form?slug=" $slug "&token=" $token "' class='btn btn-p' class='btn btn-p btn-add-block'>+ 대회 만들기</a>")
+           (str "<a href='/contest-form?slug=" $slug "&token=" $token "' class='btn btn-p btn-add-block'>+ 대회 만들기</a>")
            "")
          (if (empty? $contests)
            "<div class='card'><p>등록된 대회 없음</p></div>"
@@ -347,12 +347,12 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                                     "<input type='hidden' name='slug' value='" $slug "'>"
                                     "<input type='hidden' name='token' value='" $token "'>"
                                     "<input type='hidden' name='req_id' value='" (get $r "id") "'>"
-                                    "<button type='submit' class='btn btn-p' class='btn-xs3'>✅ 승인</button></form>"
+                                    "<button type='submit' class='btn btn-p btn-xs3'>✅ 승인</button></form>"
                                     "<form method='POST' action='/action/reject-join' class='form-il'>"
                                     "<input type='hidden' name='slug' value='" $slug "'>"
                                     "<input type='hidden' name='token' value='" $token "'>"
                                     "<input type='hidden' name='req_id' value='" (get $r "id") "'>"
-                                    "<button type='submit' class='btn btn-d' class='btn-xs3'>❌ 거절</button></form>"
+                                    "<button type='submit' class='btn btn-d btn-xs3'>❌ 거절</button></form>"
                                     "</div></div>")) $reqs)))))
                     "")
                   "<form method='POST' action='/action/logout' class='form-mt'>"
