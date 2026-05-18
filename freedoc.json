@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "name": "bicycle-club",
+  "version": "1.0.0",
+  "description": "bicycle-club project",
+  "language": "nodejs",
+  "domain": "club-management",
+  "status": "in_progress",
+  "port": null,
+  "entry": "index.js",
+  "url": null,
+  "created": "2026-05-18",
+  "updated": "2026-05-18",
+  "position": {
+    "current": "Phase 1",
+    "confidence": "5/10",
+    "blocker": "none"
+  },
+  "features": {},
+  "metrics": {},
+  "metadata": {
+    "team": "solo",
+    "failures": [],
+    "learnings": [],
+    "roadmap": [],
+    "constraints": [],
+    "decisions": []
+  }
+}
