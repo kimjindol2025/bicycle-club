@@ -253,6 +253,11 @@
     recorded_at VARCHAR(64) NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" [])
 
+  ;; ── 마이그레이션 — 기존 테이블에 신규 컬럼 추가 ─────────────
+  (try (db-exec DB "ALTER TABLE join_requests ADD COLUMN emergency_name VARCHAR(255)" []) (catch $e nil))
+  (try (db-exec DB "ALTER TABLE join_requests ADD COLUMN emergency_phone VARCHAR(30)" []) (catch $e nil))
+  (try (db-exec DB "ALTER TABLE join_requests ADD COLUMN bike_components TEXT" []) (catch $e nil))
+
   ;; ── 인덱스 ────────────────────────────────────────────────────
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_members_club ON members(club_id)" []) (catch $e nil))
   (try (db-exec DB "CREATE INDEX IF NOT EXISTS idx_rides_club ON rides(club_id)" []) (catch $e nil))

@@ -293,7 +293,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                   "<p>" (or (get $c "distance_km") 0) "km · 고도 " (or (get $c "elevation_m") 0) "m · " (h (or (get $c "difficulty") "")) "</p></div>")) $courses))))))
 
 ;; ── 더보기 (게시판 + 내정보 + 승인패널) ─────────────────────
-(defn render-more [$slug $club $uid $token $msg]
+(defn render-more [$slug $club $uid $token $msg $edit]
   (let [$club-id (get $club "id")
         $posts   (db-query DB "SELECT * FROM posts WHERE club_id=? AND deleted_at IS NULL ORDER BY pinned DESC, created_at DESC LIMIT 20" [$club-id])]
     (str (if (not (nil-or-empty? $msg)) (str "<div class='alert alert-ok'>" (h $msg) "</div>") "")
@@ -323,12 +323,42 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                  $fin     (db-query DB "SELECT SUM(amount) as total FROM expenses WHERE club_id=? AND pay_month=? AND deleted_at IS NULL" [$club-id $month])
                  $total-e (or (get (first $fin) "total") 0)
                  $m-cnt   (count (db-query DB "SELECT id FROM members WHERE club_id=? AND status='active' AND deleted_at IS NULL" [$club-id]))
-                 $per     (if (> $m-cnt 0) (int (/ $total-e $m-cnt)) 0)]
+                 $per     (if (> $m-cnt 0) (int (/ $total-e $m-cnt)) 0)
+]
              (str "<h3 class='pg-login'>내 정보</h3>"
                   "<div class='card'>"
                   "<h3>" (h (get $me "name")) " <span class='badge b'>" (or (get $me "level") "ZEN-1") "</span></h3>"
-                  "<p class='my-dist'>" (int (or (get $me "total_distance_km") 0)) "km · " (or (get $me "ride_count") 0) "회 참가</p>"
-                  "<p class='my-role'>역할: " (h (or (get $me "role") "")) "</p></div>"
+                  "<p class='my-dist'>" (int (or (get $me "total_distance_km") 0)) "km · " (or (get $me "ride_count") 0) "회 참가 · ZEN " (or (get $me "zen_points") 0) "점</p>"
+                  "<p class='my-role'>역할: " (h (or (get $me "role") "")) "</p>"
+                  (if (not (nil-or-empty? (get $me "blood_type"))) (str "<p class='my-role'>혈액형: " (h (get $me "blood_type")) "형</p>") "")
+                  (if (not (nil-or-empty? (get $me "bike_model"))) (str "<p class='my-role'>자전거: " (h (get $me "bike_model")) "</p>") "")
+                  (if (not (nil-or-empty? (get $me "bike_components"))) (str "<p class='my-role'>부품: " (h (get $me "bike_components")) "</p>") "")
+                  (if (not (nil-or-empty? (get $me "emergency_name"))) (str "<p class='my-role'>비상연락: " (h (get $me "emergency_name")) " " (h (or (get $me "emergency_phone") "")) "</p>") "")
+                  "<div style='margin-top:8px'><a href='" (bc-url $slug "more" $token "&edit=1") "' class='btn btn-s btn-sm'>프로필 편집</a></div>"
+                  "</div>"
+                  ;; 프로필 편집 폼
+                  (if (= $edit "1")
+                    (str "<div class='card'>"
+                         "<h3 style='margin-bottom:10px'>프로필 편집</h3>"
+                         "<form method='POST' action='/action/update-profile'>"
+                         "<input type='hidden' name='slug' value='" $slug "'>"
+                         "<input type='hidden' name='token' value='" $token "'>"
+                         "<input name='phone' placeholder='전화번호' value='" (h (or (get $me "phone") "")) "' />"
+                         "<input name='email' placeholder='이메일' value='" (h (or (get $me "email") "")) "' />"
+                         "<select name='blood_type'>"
+                         "<option value=''>혈액형 선택</option>"
+                         (str-join "" (map (fn [$bt]
+                           (str "<option value='" $bt "'" (if (= (get $me "blood_type") $bt) " selected" "") ">" $bt "형</option>"))
+                           ["A" "B" "AB" "O"]))
+                         "</select>"
+                         "<input name='bike_model' placeholder='자전거 기종 (예: Trek Domane)' value='" (h (or (get $me "bike_model") "")) "' />"
+                         "<textarea name='bike_components' placeholder='부품 스펙 (예: Shimano 105, 카본 휠셋)' rows='2' class='textarea-fix'>" (h (or (get $me "bike_components") "")) "</textarea>"
+                         "<input name='emergency_name' placeholder='비상연락처 이름' value='" (h (or (get $me "emergency_name") "")) "' />"
+                         "<input name='emergency_phone' placeholder='비상연락처 전화번호' value='" (h (or (get $me "emergency_phone") "")) "' />"
+                         "<button type='submit' class='btn btn-p btn-w'>저장</button></form>"
+                         "<a href='" (bc-url $slug "more" $token "") "' class='join-back' style='margin-top:6px'>취소</a>"
+                         "</div>")
+                    "")
                   "<div class='card'><p>이달 지출: " $total-e "원</p><p>인당 분담: " $per "원</p></div>"
                   ;; 관리자: 가입 신청 대기
                   (if (admin? $uid)
@@ -383,6 +413,9 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                "<option value='A'>A형</option><option value='B'>B형</option>"
                "<option value='AB'>AB형</option><option value='O'>O형</option></select>"
                "<input name='bike_model' placeholder='자전거 기종 (예: Trek Domane)' />"
+               "<textarea name='bike_components' placeholder='부품 스펙 (예: Shimano 105, 카본 휠셋) (선택)' rows='2' class='textarea-fix'></textarea>"
+               "<input name='emergency_name' placeholder='비상연락처 이름 (선택)' />"
+               "<input name='emergency_phone' placeholder='비상연락처 전화번호 (선택)' />"
                "<textarea name='message' placeholder='가입 인사 (선택)' rows='3' class='textarea-fix'></textarea>"
                "<button type='submit' class='btn btn-p btn-w'>신청하기</button></form>"
                "<a href='/?slug=" $slug "' class='join-back'>← 돌아가기</a>"
@@ -411,7 +444,7 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                     (= $tab "rides")   (render-rides $slug $club $uid $token $msg)
                     (= $tab "feed")    (render-feed $slug $club $uid $token $msg)
                     (= $tab "archive") (render-archive $slug $club $uid $token)
-                    (= $tab "more")    (render-more $slug $club $uid $token $msg)
+                    (= $tab "more")    (render-more $slug $club $uid $token $msg (get $q "edit"))
                     true               (render-home $slug $club $uid $token))]
               (server-html (render-layout $slug $token $tab $club-name $user-name $content)))))))))
 
@@ -437,6 +470,21 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                   (db-exec DB "UPDATE members SET token=? WHERE id=?" [$token (get $member "id")])
                   (redirect-to (bc-url $slug "home" $token "")))))))))))
 
+(server-post "/action/update-profile"
+  (fn [$req]
+    (let [$body  (json-parse (server-req-body $req))
+          $slug  (get $body "slug")
+          $token (get $body "token")
+          $uid   (token->uid $token)]
+      (if (nil-or-empty? $uid)
+        (redirect-to (bc-url $slug "more" "" ""))
+        (do
+          (db-exec DB "UPDATE members SET phone=?, email=?, blood_type=?, bike_model=?, bike_components=?, emergency_name=?, emergency_phone=? WHERE id=?"
+                   [(get $body "phone") (get $body "email") (get $body "blood_type")
+                    (get $body "bike_model") (get $body "bike_components")
+                    (get $body "emergency_name") (get $body "emergency_phone") $uid])
+          (redirect-to (bc-url $slug "more" $token "&msg=프로필+저장+완료")))))))
+
 (server-post "/action/logout"
   (fn [$req]
     (let [$body (json-parse (server-req-body $req))
@@ -461,10 +509,12 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
             (redirect-to (str "/join-form?slug=" $slug "&msg=이미+신청중입니다"))
             true
             (do
-              (db-exec DB "INSERT INTO join_requests (id,club_id,name,phone,email,blood_type,bike_model,message,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+              (db-exec DB "INSERT INTO join_requests (id,club_id,name,phone,email,blood_type,bike_model,bike_components,emergency_name,emergency_phone,message,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
                        [(str "jr-" (now-ms)) $club-id $name
                         (get $body "phone") (get $body "email") (get $body "blood_type")
-                        (get $body "bike_model") (get $body "message") "pending" (now-iso)])
+                        (get $body "bike_model") (get $body "bike_components")
+                        (get $body "emergency_name") (get $body "emergency_phone")
+                        (get $body "message") "pending" (now-iso)])
               (redirect-to (str "/?slug=" $slug "&tab=more&msg=가입+신청+완료!+회장+승인+후+로그인+가능합니다")))))))))
 
 (server-post "/action/approve-join"
@@ -483,9 +533,11 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
             (let [$jr    (first $jr-row)
                   $m-id  (str "m-" (now-ms))
                   $m-tok (gen-token)]
-              (db-exec DB "INSERT INTO members (id,club_id,name,phone,email,blood_type,bike_model,role,zen_points,level,total_distance_km,ride_count,join_date,status,token,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+              (db-exec DB "INSERT INTO members (id,club_id,name,phone,email,blood_type,bike_model,bike_components,emergency_name,emergency_phone,role,zen_points,level,total_distance_km,ride_count,join_date,status,token,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
                        [$m-id (get $club "id") (get $jr "name") (get $jr "phone") (get $jr "email")
-                        (get $jr "blood_type") (get $jr "bike_model") "member" 0 "ZEN-1" 0 0 (now-iso) "active" $m-tok (now-iso)])
+                        (get $jr "blood_type") (get $jr "bike_model") (get $jr "bike_components")
+                        (get $jr "emergency_name") (get $jr "emergency_phone")
+                        "member" 0 "ZEN-1" 0 0 (now-iso) "active" $m-tok (now-iso)])
               (db-exec DB "UPDATE join_requests SET status='approved', reviewed_by=?, reviewed_at=? WHERE id=?" [$uid (now-iso) $req-id])
               (redirect-to (bc-url $slug "more" $token "&msg=승인+완료")))))))))
 
