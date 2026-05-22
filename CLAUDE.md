@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **로컬**: `/root/kim/bicycle-club/`
 - **Gogs**: `https://gogs.dclub.kr/kim/bicycle-club`
-- **Git remote**: `https://kim:4ecbeeb5794adc5fb4dc38beba56d8f05a90cfd2@gogs.dclub.kr/kim/bicycle-club.git`
+- **Git remote**: `https://gogs.dclub.kr/kim/bicycle-club.git` (credential helper 사용; URL에 토큰 임베드 금지)
 - **포트**: `30320`
 - **DB**: MariaDB — `bicycle_club` 데이터베이스
 
