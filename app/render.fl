@@ -385,6 +385,43 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                                     "<button type='submit' class='btn btn-d btn-xs3'>❌ 거절</button></form>"
                                     "</div></div>")) $reqs)))))
                     "")
+                  ;; 회비 현황 섹션
+                  "<hr class='hr-sep-sm'>"
+                  (let [$month      (str-slice (now-iso) 0 7)
+                        $my-dues    (db-query DB "SELECT status, amount, paid_at FROM dues_payments WHERE club_id=? AND member_id=? AND pay_month=?" [$club-id $uid $month])
+                        $my-status  (if (empty? $my-dues) "미납" (if (= (get (first $my-dues) "status") "paid") "납부완료" "미납"))
+                        $my-badge   (if (= $my-status "납부완료") "<span class='badge g'>납부완료</span>" "<span class='badge r'>미납</span>")]
+                    (str "<h3 class='pg-login'>이달 회비 (" $month ")</h3>"
+                         "<div class='card'><p>내 납부 상태: " $my-badge "</p>"
+                         (if (not (empty? $my-dues))
+                           (str "<p style='font-size:11px;color:#8b949e;margin-top:4px'>"
+                                (or (get (first $my-dues) "amount") 0) "원 · "
+                                (h (or (get (first $my-dues) "paid_at") "")) "</p>")
+                           "")
+                         "</div>"
+                         (if (treasurer? $uid)
+                           (let [$unpaid (db-query DB
+                                   "SELECT m.id, m.name, m.phone FROM members m
+                                    LEFT JOIN dues_payments d ON d.member_id=m.id AND d.club_id=? AND d.pay_month=? AND d.status='paid'
+                                    WHERE m.club_id=? AND m.status='active' AND m.deleted_at IS NULL AND d.id IS NULL
+                                    ORDER BY m.name"
+                                   [$club-id $month $club-id])]
+                             (str "<h3 class='pg-login' style='margin-top:10px'>미납자 <span class='badge-cnt'>" (count $unpaid) "</span></h3>"
+                                  (if (empty? $unpaid)
+                                    "<p class='feed-lk'>미납자 없음 🎉</p>"
+                                    (str-join "" (map (fn [$u]
+                                      (str "<div class='req-card'>"
+                                           "<div class='req-name'>" (h (get $u "name")) "</div>"
+                                           "<div class='req-sub'>" (h (or (get $u "phone") "")) "</div>"
+                                           "<form method='POST' action='/action/record-dues' style='display:flex;gap:6px;margin-top:6px'>"
+                                           "<input type='hidden' name='slug' value='" $slug "'>"
+                                           "<input type='hidden' name='token' value='" $token "'>"
+                                           "<input type='hidden' name='member_id' value='" (get $u "id") "'>"
+                                           "<input type='hidden' name='pay_month' value='" $month "'>"
+                                           "<input name='amount' type='number' placeholder='금액' style='width:80px;margin-bottom:0' />"
+                                           "<button type='submit' class='btn btn-p btn-xs3'>납부처리</button>"
+                                           "</form></div>")) $unpaid)))))
+                           "")))
                   "<form method='POST' action='/action/logout' class='form-mt'>"
                   "<input type='hidden' name='slug' value='" $slug "'>"
                   "<button type='submit' class='btn btn-d btn-w'>로그아웃</button></form>"))))))
@@ -592,3 +629,24 @@ input,textarea,select{width:100%;background:#0d1117;border:1px solid #30363d;bor
                        [(str "fl-" (now-ms)) $post-id $uid (now-iso)])
               (db-exec DB "UPDATE feed_posts SET likes_count=likes_count+1 WHERE id=?" [$post-id])))
           (redirect-to (bc-url $slug "feed" $token "")))))))
+
+(server-post "/action/record-dues"
+  (fn [$req]
+    (let [$body      (json-parse (server-req-body $req))
+          $slug      (get $body "slug")
+          $token     (get $body "token")
+          $member-id (get $body "member_id")
+          $pay-month (get $body "pay_month")
+          $amount    (get $body "amount")
+          $uid       (token->uid $token)]
+      (if (or (nil-or-empty? $uid) (not (treasurer? $uid)))
+        (redirect-to (bc-url $slug "more" $token ""))
+        (let [$club       (get-club-by-slug $slug)
+              $club-id    (get $club "id")
+              $exist      (db-query DB "SELECT id FROM dues_payments WHERE club_id=? AND member_id=? AND pay_month=?" [$club-id $member-id $pay-month])]
+          (if (empty? $exist)
+            (db-exec DB "INSERT INTO dues_payments (id,club_id,member_id,pay_month,amount,status,paid_at,created_at) VALUES (?,?,?,?,?,?,?,?)"
+                     [(str "dp-" (now-ms)) $club-id $member-id $pay-month (or $amount 0) "paid" (now-iso) (now-iso)])
+            (db-exec DB "UPDATE dues_payments SET status='paid', amount=?, paid_at=? WHERE club_id=? AND member_id=? AND pay_month=?"
+                     [(or $amount 0) (now-iso) $club-id $member-id $pay-month]))
+          (redirect-to (bc-url $slug "more" $token "&msg=납부+처리+완료")))))))
